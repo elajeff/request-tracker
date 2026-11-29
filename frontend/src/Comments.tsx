@@ -24,13 +24,20 @@ export function Comments({
     lock.current = true;
     setBusy(true);
     setError("");
+    const existingIds = new Set(comments.map((comment) => comment.id));
     try {
       const params = new URLSearchParams({ limit: "25" });
       if (append && cursor) params.set("cursor", cursor);
       const page = await api<Page<RequestComment>>(
         `/api/requests/${request.id}/comments?${params}`,
       );
-      setComments((previous) => uniqueById([...previous, ...page.items]));
+      setComments((previous) => {
+        // Refresh replaces older pages but keeps posts saved during this fetch.
+        const kept = append
+          ? previous
+          : previous.filter((comment) => !existingIds.has(comment.id));
+        return uniqueById([...kept, ...page.items]).sort((a, b) => b.id - a.id);
+      });
       setCursor(page.nextCursor);
       setLoaded(true);
     } catch (failure) {
@@ -83,13 +90,23 @@ export function Comments({
           />
           <small className="field-hint">{text.length} / 2000</small>
         </label>
-        <button
-          className="button button-primary"
-          disabled={!text.trim()}
-          aria-disabled={saving}
-        >
-          Add comment
-        </button>
+        <div className="edit-actions">
+          <button
+            className="button button-primary"
+            disabled={!text.trim()}
+            aria-disabled={saving}
+          >
+            Add comment
+          </button>
+          <button
+            type="button"
+            className="button button-secondary"
+            aria-disabled={busy}
+            onClick={() => void load()}
+          >
+            Refresh comments
+          </button>
+        </div>
       </form>
       <p role="status">
         {busy
