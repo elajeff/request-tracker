@@ -4,8 +4,10 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+import secrets
 import subprocess
 import time
+import urllib.parse
 import urllib.request
 
 parser = argparse.ArgumentParser()
@@ -66,9 +68,22 @@ def delete(name):
 
 def create(name, ttl=3600, retention="Delete"):
     obj = {"apiVersion": GROUP + "/v1", "kind": "PreviewEnvironment", "metadata": {"name": name, "namespace": "preview-lab"},
-           "spec": {"backendImage": "request-tracker:k3s-e4a0d80-20261028063718", "frontendImage": "request-tracker-frontend:k3s-e4a0d80-20261028063718", "ttlSeconds": ttl, "storageRetentionPolicy": retention}}
+           "spec": {"backendImage": "request-tracker:k3s-a185137-20261129205849", "frontendImage": "request-tracker-frontend:k3s-a185137-20261129205849", "ttlSeconds": ttl, "storageRetentionPolicy": retention}}
     run("create", "-f", "-", input=json.dumps(obj))
     return get("preview", name)
+
+
+session_headers = {}
+
+
+def send(path, body=None, content_type="application/json"):
+    # RTSESSION is a Secure cookie, so urllib's cookie jar would not send it back over the plain http port-forward.
+    req = urllib.request.Request("http://127.0.0.1:18779/api/" + path, data=body, headers={**session_headers, "Content-Type": content_type})
+    with urllib.request.urlopen(req, timeout=10) as response:
+        if response.headers["Set-Cookie"]:
+            session_headers["Cookie"] = response.headers["Set-Cookie"].split(";")[0]
+        reply = response.read()
+        return json.loads(reply) if reply else None
 
 
 base = {"apiVersion": GROUP + "/v1", "kind": "PreviewEnvironment", "metadata": {"name": "invalid-check", "namespace": "preview-lab"},
@@ -95,13 +110,19 @@ immutable = run("patch", "preview", "demo", "--type=merge", "-p", json.dumps({"s
 assert immutable.returncode
 record("default retention and immutable policy verified")
 
+# A new preview database has no accounts; the password goes in on stdin, never as an argument.
+password = secrets.token_urlsafe(24)
+run("exec", "-i", "deployment/" + prefix + "-backend", "--", "sh", "-c", "REQUEST_TRACKER_ACCOUNT_PASSWORD=$(cat) java -jar /app/app.jar --accounts.action=create --accounts.username=e2e-support --accounts.role=SUPPORT", input=password)
 # Port-forward targets the preview frontend, preserving the normal nginx/backend route.
 forward = subprocess.Popen(K + ["port-forward", "service/" + prefix + "-frontend", "18779:8080", "--address=127.0.0.1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 try:
     time.sleep(2)
-    req = urllib.request.Request("http://127.0.0.1:18779/api/requests", method="POST", data=json.dumps({"title": "Retained preview data", "description": "Disposable lab acceptance"}).encode(), headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=10) as response:
-        request_id = json.load(response)["id"]
+    session = send("session")
+    session_headers[session["csrfHeaderName"]] = session["csrfToken"]
+    send("session/login", urllib.parse.urlencode({"username": "e2e-support", "password": password}).encode(), "application/x-www-form-urlencoded")
+    session = send("session")
+    session_headers[session["csrfHeaderName"]] = session["csrfToken"]
+    request_id = send("requests", json.dumps({"title": "Retained preview data", "description": "Disposable lab acceptance"}).encode())["id"]
 finally:
     forward.terminate()
     forward.wait(timeout=10)
@@ -113,13 +134,13 @@ assert generations == {name: get("deployment", prefix + "-" + name)["metadata"][
 assert hashlib.sha256(json.dumps(get("secret", prefix + "-credentials")["data"], sort_keys=True).encode()).hexdigest() == secret_digest
 record("repeated reconciliation leaves workload generations and credentials unchanged")
 
-patch("demo", {"backendImage": "request-tracker:k3s-e4a0d80-20261028063718-good"})
+patch("demo", {"backendImage": "request-tracker:k3s-a185137-20261129205849-good"})
 wait(lambda: ready("demo") and get("deployment", prefix + "-backend")["spec"]["template"]["spec"]["containers"][0]["image"].endswith("-good"), "image update Ready")
 run("scale", "deployment/" + prefix + "-backend", "--replicas=2")
 wait(lambda: get("deployment", prefix + "-backend")["spec"]["replicas"] == 1 and ready("demo"), "replica drift reconciled")
 patch("demo", {"backendImage": "request-tracker:deliberately-missing-preview-image"})
 wait(lambda: next(iter(get("preview", "demo").get("status", {}).get("conditions", [])), {}).get("reason") in ["ErrImagePull", "ImagePullBackOff"], "bad image produces actionable condition")
-patch("demo", {"backendImage": "request-tracker:k3s-e4a0d80-20261028063718-good"})
+patch("demo", {"backendImage": "request-tracker:k3s-a185137-20261129205849-good"})
 wait(lambda: ready("demo"), "bad image recovery Ready")
 run("rollout", "restart", "deployment/preview-controller")
 run("rollout", "status", "deployment/preview-controller", "--timeout=90s")
