@@ -150,6 +150,27 @@ class AuthenticationIntegrationTest {
     }
 
     @Test
+    void savingDetailsFromAnOlderDraftDoesNotOverwriteAnotherEdit() throws Exception {
+        var requester = account("REQUESTER");
+        var support = account("SUPPORT");
+        String path = "/api/requests/" + create(requester, "Original title");
+        var original = Map.of("title", "Original title", "description", "Details");
+
+        assertEquals(200, support.send("PATCH", path + "/priority", "{\"priority\":\"HIGH\"}").statusCode());
+        var first = support.send("PUT", path, json.writeValueAsString(
+                Map.of("title", "Support title", "description", "Details", "original", original)));
+        assertEquals(200, first.statusCode(), first.body());
+
+        var stale = requester.send("PUT", path, json.writeValueAsString(
+                Map.of("title", "Original title", "description", "Requester edit", "original", original)));
+        assertEquals(409, stale.statusCode(), stale.body());
+        var current = json.readTree(requester.send("GET", path, null).body());
+        assertEquals("Support title", current.get("title").asText());
+        assertEquals("Details", current.get("description").asText());
+        assertEquals("HIGH", current.get("priority").asText());
+    }
+
+    @Test
     void requestersOnlySeeTheirOwnRequestsAndHistory() throws Exception {
         var requester = account("REQUESTER");
         var other = account("REQUESTER");

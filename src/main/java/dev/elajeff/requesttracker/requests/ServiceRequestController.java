@@ -60,7 +60,7 @@ public class ServiceRequestController {
     @PutMapping("/{id}")
     public ServiceRequest updateDetails(@PathVariable UUID id,
             @Valid @RequestBody UpdateServiceRequestDetailsRequest request) {
-        return service.updateDetails(id, request.title(), request.description());
+        return service.updateDetails(id, request.title(), request.description(), request.original());
     }
 
     @PatchMapping("/{id}/status")

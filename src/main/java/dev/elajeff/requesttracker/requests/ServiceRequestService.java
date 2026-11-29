@@ -58,11 +58,17 @@ public class ServiceRequestService {
     }
 
     @Transactional
-    public ServiceRequest updateDetails(UUID id, String title, String description) {
+    public ServiceRequest updateDetails(UUID id, String title, String description,
+            UpdateServiceRequestDetailsRequest.Original original) {
         Account account = currentAccount.required();
         ServiceRequest current = findForUpdate(account, id);
         if (!account.support() && current.status() != ServiceRequestStatus.NEW) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Requesters may edit details only while a request is NEW");
+        }
+        if (original != null && (!current.title().equals(original.title())
+                || !current.description().equals(original.description()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Request details changed. Copy your edits, cancel, then refresh and reopen the editor.");
         }
         String newTitle = title.strip();
         String newDescription = description.strip();

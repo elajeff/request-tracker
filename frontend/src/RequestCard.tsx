@@ -28,6 +28,7 @@ export function RequestCard({
   const [draft, setDraft] = useState<{
     title: string;
     description: string;
+    original: { title: string; description: string };
   } | null>(null);
   const [assignment, setAssignment] = useState<string | null>(null);
   const [statusChoice, setStatusChoice] = useState<string | null>(null);
@@ -188,9 +189,13 @@ export function RequestCard({
           ref={editButton}
           className="button button-secondary request-edit-button"
           aria-label={`Edit details for ${request.title}`}
-          onClick={() =>
-            setDraft({ title: request.title, description: request.description })
-          }
+          onClick={() => {
+            const original = {
+              title: request.title,
+              description: request.description,
+            };
+            setDraft({ ...original, original });
+          }}
         >
           Edit details
         </button>
@@ -211,6 +216,7 @@ export function RequestCard({
               {
                 title: draft.title.trim(),
                 description: draft.description.trim(),
+                original: draft.original,
               },
               (item) => ({ title: item.title, description: item.description }),
               "Request details updated.",
