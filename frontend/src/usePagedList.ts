@@ -149,13 +149,14 @@ export function usePagedList<T>(
         ),
       ),
     changeQuery(text: string) {
+      setQuery(text);
+      if (normalize(text) === search) return;
       // Clear the old results at once; the effect loads the new ones.
       setCursor(null);
       setItems([]);
       setError("");
       setRetryFrom(undefined);
       setLoading(true);
-      setQuery(text);
     },
   };
 }

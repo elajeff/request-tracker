@@ -97,9 +97,15 @@ test('staff backend search stays paginated, resets when cleared and rejects slow
     const u = new URL(r.url());
     if (u.pathname === '/api/staff') searches.push(u);
   });
-  await page.getByRole('searchbox', { name: 'Search staff' }).fill(token);
+  const staffSearch = page.getByRole('searchbox', { name: 'Search staff' });
+  await staffSearch.fill(token);
   await expect(directory(page)).toHaveCount(25);
-  await expect(page.getByRole('button', { name: 'Load more staff' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Load more staff' })).toBeEnabled();
+  await staffSearch.press('End');
+  await staffSearch.press('Space');
+  await expect(staffSearch).toHaveValue(`${token} `);
+  await expect(directory(page)).toHaveCount(25);
+  await expect(page.getByRole('button', { name: 'Load more staff' })).toBeEnabled();
   expect(searches.filter(u => u.searchParams.get('q') === token && u.searchParams.has('cursor'))).toHaveLength(0);
   await page.getByRole('button', { name: 'Load more staff' }).click();
   await expect(directory(page)).toHaveCount(35);
