@@ -65,15 +65,15 @@ public class ServiceRequestService {
         if (!account.support() && current.status() != ServiceRequestStatus.NEW) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Requesters may edit details only while a request is NEW");
         }
-        if (original != null && (!current.title().equals(original.title())
-                || !current.description().equals(original.description()))) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Request details changed. Copy your edits, cancel, then refresh and reopen the editor.");
-        }
         String newTitle = title.strip();
         String newDescription = description.strip();
         if (current.title().equals(newTitle) && current.description().equals(newDescription)) {
             return current;
+        }
+        if (original != null && (!current.title().equals(original.title())
+                || !current.description().equals(original.description()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Request details changed. Copy your edits, cancel, then refresh and reopen the editor.");
         }
         repository.updateDetails(id, newTitle, newDescription);
         recordChange(account, id, "TITLE", current.title(), newTitle);
