@@ -69,6 +69,9 @@ export function useRequestQueue(
   // and fetched again, so it cannot put old field values back.
   const revision = useRef(0);
   const latestFilters = useRef<QueueFilters>({ query, staff, status });
+  // A refresh can load a save before the save's response arrives. Saves check
+  // this list, not the card's older copy, so they aren't applied twice.
+  const latestRequests = useRef(requests);
 
   const fetchPage = useCallback(
     async (filters: QueueFilters, after: string | null) => {
@@ -141,6 +144,7 @@ export function useRequestQueue(
   const current = { query, staff, status };
   useEffect(() => {
     latestFilters.current = current;
+    latestRequests.current = requests;
   });
   const upToDate = sameFilters(loadedFilters, current);
 
@@ -156,6 +160,9 @@ export function useRequestQueue(
     loadMore: () => void fetchPage(current, cursor),
     edited(before: ServiceRequest, fields: Partial<ServiceRequest>) {
       revision.current++;
+      const loaded = latestRequests.current.find(
+        (item) => item.id === before.id,
+      )?.status;
       // The card stays put until the list reloads, so it doesn't vanish while being worked on.
       setRequests((previous) =>
         previous.map((item) =>
@@ -163,10 +170,10 @@ export function useRequestQueue(
         ),
       );
       const after = fields.status;
-      if (after && after !== before.status) {
+      if (after && loaded && after !== loaded) {
         setCounts((previous) => ({
           ...previous,
-          [countKey[before.status]]: previous[countKey[before.status]] - 1,
+          [countKey[loaded]]: previous[countKey[loaded]] - 1,
           [countKey[after]]: previous[countKey[after]] + 1,
         }));
       }
@@ -179,6 +186,7 @@ export function useRequestQueue(
         void fetchPage(filters, null);
         return;
       }
+      if (latestRequests.current.some((known) => known.id === item.id)) return;
       setRequests((previous) => [item, ...previous]);
       setCounts((previous) => ({
         ...previous,

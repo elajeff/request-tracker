@@ -77,6 +77,69 @@ test('a save during the first history load shows up without refreshing the histo
   await expect(history.getByRole('listitem').first()).toHaveText(/priority.*Medium → High/s);
 });
 
+test('a status save that a refresh loaded first is counted once', async ({ page, request }) => {
+  const row = await seed(request, 'dashboard-status-refresh');
+  await loginUi(page);
+  const card = page.getByRole('article', { name: row.title, exact: true });
+  await card.getByRole('combobox', { name: `Status for ${row.title}` }).selectOption('IN_PROGRESS');
+  let release, capture;
+  const held = new Promise(resolve => {
+    release = resolve;
+  });
+  const captured = new Promise(resolve => {
+    capture = resolve;
+  });
+  await page.route(`**/api/requests/${row.id}/status`, async route => {
+    const response = await route.fetch();
+    capture();
+    await held;
+    await route.fulfill({ response }).catch(() => {});
+  }, { times: 1 });
+  await card.getByRole('button', { name: `Save status for ${row.title}` }).click();
+  await captured;
+  const refreshed = page.waitForResponse(r => new URL(r.url()).pathname === '/api/requests' && r.request().method() === 'GET');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  const { counts } = await (await refreshed).json();
+  await expect(card.locator('.pill.status-in-progress')).toBeVisible();
+  release();
+  await expect(page.locator('#notice')).toContainText('Status updated.');
+  await expect(page.locator('.stat-new .stat-number')).toHaveText(String(counts.newCount));
+  await expect(page.locator('.stat-progress .stat-number')).toHaveText(String(counts.inProgressCount));
+});
+
+test('a created request that a refresh loaded first appears once', async ({ page }) => {
+  await loginUi(page);
+  await expect(page.getByText('Loading requests…', { exact: true })).toHaveCount(0);
+  const form = page.getByRole('complementary', { name: 'Create request' });
+  await form.getByRole('textbox', { name: /^Title/ }).fill('dashboard-create-refresh');
+  await form.getByRole('textbox', { name: /^Description/ }).fill('Created during a refresh');
+  let release, capture;
+  const held = new Promise(resolve => {
+    release = resolve;
+  });
+  const captured = new Promise(resolve => {
+    capture = resolve;
+  });
+  await page.route('**/api/requests', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    capture();
+    await held;
+    await route.fulfill({ response }).catch(() => {});
+  });
+  await form.getByRole('button', { name: 'Create request', exact: true }).click();
+  await captured;
+  const refreshed = page.waitForResponse(r => new URL(r.url()).pathname === '/api/requests' && r.request().method() === 'GET');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  const { counts } = await (await refreshed).json();
+  const card = page.getByRole('article', { name: 'dashboard-create-refresh', exact: true });
+  await expect(card).toHaveCount(1);
+  release();
+  await expect(page.locator('#notice')).toContainText('Request created successfully.');
+  await expect(card).toHaveCount(1);
+  await expect(page.locator('.stat-total .stat-number')).toHaveText(String(counts.total));
+});
+
 test('request validation, forbidden and not-found errors retain drafts for manual retry', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-errors');
   await loginUi(page);
