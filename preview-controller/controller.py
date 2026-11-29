@@ -57,7 +57,8 @@ def require_owner(item, uid, retained=False):
 
 def contains(actual, desired):
     if isinstance(desired, dict):
-        return isinstance(actual, dict) and all(k in actual and contains(actual[k], v) for k, v in desired.items())
+        # Kubernetes omits empty lists, but a nonempty list still counts as drift.
+        return isinstance(actual, dict) and all(contains(actual.get(k, []), v) for k, v in desired.items())
     if isinstance(desired, list):
         return isinstance(actual, list) and len(actual) == len(desired) and all(contains(a, b) for a, b in zip(actual, desired))
     return actual == desired
@@ -224,7 +225,10 @@ def require_rolled_out(body, items):
     # Read actual generations so a previous Ready deployment cannot mask an image update.
     uid = body["metadata"]["uid"]
     for item in items:
-        live = read("apps/v1", "Deployment", NAMESPACE, item["metadata"]["name"])
+        name = item["metadata"]["name"]
+        live = read("apps/v1", "Deployment", NAMESPACE, name)
+        if live is None:
+            raise Blocked("Progressing", f"Waiting for deployment {name} to appear.")
         state = live.get("status", {})
         if (state.get("observedGeneration", 0) >= live["metadata"]["generation"]
                 and state.get("updatedReplicas", 0) == 1 and state.get("availableReplicas", 0) == 1):
@@ -235,7 +239,7 @@ def require_rolled_out(body, items):
                 waiting = container.get("state", {}).get("waiting", {})
                 if waiting.get("reason") not in [None, "ContainerCreating", "PodInitializing"]:
                     raise Blocked(waiting["reason"], f"{pod['metadata']['name']}: check pod events, the configured image and Secrets, and container logs.")
-        raise Blocked("Progressing", f"Waiting for {item['metadata']['name']} to have one available replica; inspect its pods and PVC events.")
+        raise Blocked("Progressing", f"Waiting for {name} to have one available replica; inspect its pods and PVC events.")
 
 
 def reconcile(body):

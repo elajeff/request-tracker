@@ -55,6 +55,7 @@ class ControllerTests(unittest.TestCase):
 
     def test_drift_changes_are_detected(self):
         self.assertFalse(c.contains({"replicas": 2}, {"replicas": 1}))
+        self.assertTrue(c.contains({}, {"env": []}))
         self.assertFalse(c.contains({"env": [{"name": "FOREIGN"}]}, {"env": []}))
 
     def test_nginx_config_change_only_updates_frontend(self):
@@ -142,6 +143,14 @@ class ControllerTests(unittest.TestCase):
             with self.assertRaises(c.kopf.TemporaryError) as error:
                 c.sync(self.body())
         self.assertNotIn("credential-canary", str(error.exception))
+
+    def test_missing_deployment_is_still_progressing(self):
+        items = [{"metadata": {"name": "demo-backend"}}]
+        with patch.object(c, "read", return_value=None):
+            with self.assertRaises(c.Blocked) as error:
+                c.require_rolled_out(self.body(), items)
+        self.assertEqual("Progressing", error.exception.reason)
+        self.assertIn("demo-backend", error.exception.message)
 
     def test_any_container_waiting_error_is_reported(self):
         items = [{"metadata": {"name": "demo-backend"}}]
