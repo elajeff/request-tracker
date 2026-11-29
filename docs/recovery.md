@@ -97,37 +97,45 @@ Restore into a separate temporary database with `pg_restore --exit-on-error --no
 
 If the cluster is gone, the dump is the only copy of the data, so keep it somewhere outside the cluster. To rebuild:
 
-1. Create a new cluster, load the images, and create the namespace and a database Secret as in [Running on Kubernetes](kubernetes.md). The password does not have to match the old one, because the dump carries no owners or grants.
+1. Create a new cluster, load the images, and create the namespace and a database Secret as in [Running on Kubernetes](kubernetes.md). Run the namespace, Secret, Helm and restore commands against the new cluster. The password does not have to match the old one, because the dump carries no owners or grants.
 2. Install the chart with the same image tags as the backup. The backend creates an empty schema on its first start.
 3. Stop the backend, restore the dump over the empty schema, and start it again:
 
 ```sh
-k="kubectl -n request-tracker"
-$k scale deploy/request-tracker --replicas=0
-$k exec -i request-tracker-postgresql-0 -- pg_restore -U request_tracker -d request_tracker \
-    --clean --if-exists --no-owner --no-acl --single-transaction --exit-on-error < backup.dump
-$k scale deploy/request-tracker --replicas=1
+(
+    set -e
+    restore_context=kind-request-tracker-restore # Replace with the new cluster's context.
+    k() { kubectl --context "$restore_context" -n request-tracker "$@"; }
+
+    k scale deploy/request-tracker --replicas=0
+    k wait --for=delete pod -l app.kubernetes.io/name=request-tracker,app.kubernetes.io/component=backend --timeout=180s
+    k exec -i request-tracker-postgresql-0 -- pg_restore -U request_tracker -d request_tracker \
+        --clean --if-exists --no-owner --no-acl --single-transaction --exit-on-error < backup.dump
+    k scale deploy/request-tracker --replicas=1
+)
 ```
 
-On startup Flyway should log `Successfully validated 6 migrations` and `No migration necessary`.
+On startup Flyway should report `No migration necessary`. The latest successful migration should match the backup (V7 for backups made by the current version).
 
-To check that nothing was lost, run this on the old database before the backup and on the new one after the restore. The two outputs should be identical:
+To compare the application data, run this on the old database before the backup and on the new one after the restore. The two outputs should be identical. Omit the `request_comments` line for backups taken before V7.
 
 ```sql
 select 'service_requests', count(*), md5(coalesce(string_agg(t::text, '|' order by t.id), '')) from service_requests t
 union all select 'support_staff', count(*), md5(coalesce(string_agg(t::text, '|' order by t.id), '')) from support_staff t
 union all select 'request_history', count(*), md5(coalesce(string_agg(t::text, '|' order by t.id), '')) from request_history t
+union all select 'request_comments', count(*), md5(coalesce(string_agg(t::text, '|' order by t.id), '')) from request_comments t
 union all select 'login_accounts', count(*), md5(coalesce(string_agg(t::text, '|' order by t.id), '')) from login_accounts t
-union all select 'flyway_schema_history', count(*), max(version) from flyway_schema_history where success;
+union all select 'flyway_schema_history', count(*), (array_agg(version order by installed_rank desc))[1]
+    from flyway_schema_history where success and version is not null;
 ```
 
-It hashes every row of every table, so a changed value shows up, not just a missing row.
+The query hashes the rows in each listed application table so a changed value shows up even when the row count stays the same.
 
 ### What was tested
 
 On 1 November 2026 this was simulated on kind. The real cluster was not deleted. Instead, the backup was restored into a second, throwaway kind cluster, which was deleted afterwards.
 
-- The backup took about a second and was 73 KB. The check above gave the same result just before and just after it, so nothing changed while it ran.
+- The backup took about a second and was 73 KB. The table checksums were the same before and after it.
 - Creating the cluster and loading the app images took about 1.5 minutes. `kind load` failed for `postgres:17-alpine` (a known problem with multi-platform images), so the new cluster pulled it from Docker Hub instead.
 - `helm install --wait` took 46 seconds. The backend restarted twice while PostgreSQL was still starting, then became ready.
 - Stopping the backend, restoring and starting it again took 8 seconds.
