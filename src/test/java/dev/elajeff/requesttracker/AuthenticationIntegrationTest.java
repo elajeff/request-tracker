@@ -157,9 +157,12 @@ class AuthenticationIntegrationTest {
         var original = Map.of("title", "Original title", "description", "Details");
 
         assertEquals(200, support.send("PATCH", path + "/priority", "{\"priority\":\"HIGH\"}").statusCode());
-        var first = support.send("PUT", path, json.writeValueAsString(
-                Map.of("title", "Support title", "description", "Details", "original", original)));
+        String supportEdit = json.writeValueAsString(
+                Map.of("title", "Support title", "description", "Details", "original", original));
+        var first = support.send("PUT", path, supportEdit);
         assertEquals(200, first.statusCode(), first.body());
+        var resent = support.send("PUT", path, supportEdit);
+        assertEquals(200, resent.statusCode(), resent.body());
 
         var stale = requester.send("PUT", path, json.writeValueAsString(
                 Map.of("title", "Original title", "description", "Requester edit", "original", original)));
