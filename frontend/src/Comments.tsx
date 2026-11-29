@@ -67,7 +67,9 @@ export function Comments({
               `/api/requests/${request.id}/comments`,
               { method: "POST", body: JSON.stringify({ body: text }) },
             );
-            setComments((previous) => uniqueById([created, ...previous]));
+            setComments((previous) =>
+              uniqueById([created, ...previous]).sort((a, b) => b.id - a.id),
+            );
             setText("");
             textarea.current?.focus();
           } catch (failure) {

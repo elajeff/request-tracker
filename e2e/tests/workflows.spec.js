@@ -202,6 +202,39 @@ test('refreshing comments shows new replies and keeps a comment posted during th
   ]);
 });
 
+test('a comment whose save returns late is listed below a newer comment loaded by a refresh', async ({ page, request }) => {
+  await search(page, 'e2e-comment-late');
+  const created = await create(page, 'e2e-comment-late thread');
+  const item = card(page, created.title);
+  const path = `/api/requests/${created.id}/comments`;
+  await item.getByText('Comments', { exact: true }).click();
+  const comments = item.getByRole('list', { name: `Comments on ${created.title}` })
+    .getByRole('listitem').getByRole('paragraph');
+  await expect(item.getByText('No comments yet.')).toBeVisible();
+
+  let release, saved;
+  const held = new Promise(resolve => { release = resolve; });
+  const answered = new Promise(resolve => { saved = resolve; });
+  await page.route(`**${path}`, async route => {
+    const response = await route.fetch();
+    saved();
+    await held;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  try {
+    await item.getByRole('textbox', { name: 'New comment' }).fill('Posted first');
+    await item.getByRole('button', { name: 'Add comment' }).click();
+    await answered;
+    await api(request, 'POST', path, { body: 'Posted second from a different session' });
+    await item.getByRole('button', { name: 'Refresh comments' }).click();
+    await expect(comments).toHaveText(['Posted second from a different session', 'Posted first']);
+  } finally {
+    release();
+  }
+  await expect(item.getByRole('textbox', { name: 'New comment' })).toHaveValue('');
+  await expect(comments).toHaveText(['Posted second from a different session', 'Posted first']);
+});
+
 test('search and staff filters paginate queue and history without shifts or duplicates', async ({ page, request }) => {
   const person = await api(request, 'POST', '/api/staff', { name: 'E2E pages primary' });
   const other = await api(request, 'POST', '/api/staff', { name: 'E2E pages other' });
