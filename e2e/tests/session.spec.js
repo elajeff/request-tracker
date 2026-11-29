@@ -72,3 +72,29 @@ test('nginx passes the request ID through to the backend', async ({ request }) =
   const response = await request.get('/api/session', { headers: { 'X-Request-ID': 'e2e-trace-1' } });
   expect(response.headers()['x-request-id']).toBe('e2e-trace-1');
 });
+
+test('requester keeps an open edit form when support moves the request on', async ({ page, request }) => {
+  await loginApi(request);
+  await loginUi(page, 'REQUESTER');
+  const form = page.getByRole('complementary', { name: 'Create request' });
+  await form.getByRole('textbox', { name: /^Title/ }).fill('e2e-draft kept');
+  await form.getByRole('textbox', { name: /^Description/ }).fill('Original details');
+  const [createdResponse] = await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === '/api/requests' && response.request().method() === 'POST'),
+    form.getByRole('button', { name: 'Create request', exact: true }).click(),
+  ]);
+  const created = await createdResponse.json();
+  const card = page.getByRole('article', { name: created.title, exact: true });
+  await card.getByRole('button', { name: `Edit details for ${created.title}` }).click();
+  await card.getByRole('textbox', { name: 'Description', exact: true }).fill('Text typed before the status changed');
+  const moved = await request.patch(`/api/requests/${created.id}/status`, {
+    headers: await csrfHeaders(request), data: { status: 'IN_PROGRESS' },
+  });
+  expect(moved.status()).toBe(200);
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(card.getByText('In progress', { exact: true })).toBeVisible();
+  await expect(card.getByRole('textbox', { name: 'Description', exact: true })).toHaveValue('Text typed before the status changed');
+  await card.getByRole('button', { name: 'Cancel' }).click();
+  await expect(card.getByRole('textbox', { name: 'Description', exact: true })).toHaveCount(0);
+  await expect(card).toBeFocused();
+});

@@ -41,6 +41,7 @@ export function RequestCard({
   const statusSelect = useRef<HTMLSelectElement>(null);
   const statusButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLElement>(null);
   const saveDetailsButton = useRef<HTMLButtonElement>(null);
   const prioritySelect = useRef<HTMLSelectElement>(null);
   const priorityButton = useRef<HTMLButtonElement>(null);
@@ -51,9 +52,11 @@ export function RequestCard({
   // priority and Save assignment buttons are disabled during their saves.
   // Each drops focus to the page. Put it back only if that happened. After a
   // failed details save the form is still open, so focus goes to its Save
-  // changes button. After a failed priority or assignment save focus goes
-  // back to the button. After one that worked, Save priority is gone and
-  // Save assignment is disabled, so focus goes to the select.
+  // changes button. When Cancel closes the form on a request a requester can
+  // no longer edit, focus goes to the card. After a failed priority or
+  // assignment save focus goes back to the button. After one that worked,
+  // Save priority is gone and Save assignment is disabled, so focus goes to
+  // the select.
   useEffect(() => {
     if (busy || !focusBack.current) return;
     const restore = focusBack.current;
@@ -61,7 +64,11 @@ export function RequestCard({
     const active = document.activeElement;
     if (active && active !== document.body) return;
     if (restore === "details") {
-      (editButton.current ?? saveDetailsButton.current)?.focus();
+      (
+        editButton.current ??
+        saveDetailsButton.current ??
+        card.current
+      )?.focus();
       return;
     }
     if (restore === "priority") {
@@ -147,6 +154,8 @@ export function RequestCard({
     priorityChoice !== request.priority ? priorityChoice : null;
   return (
     <article
+      ref={card}
+      tabIndex={-1}
       className="request-card"
       data-request-id={request.id}
       aria-labelledby={`request-title-${request.id}`}
@@ -200,7 +209,7 @@ export function RequestCard({
           Edit details
         </button>
       )}
-      {draft && (support || request.status === "NEW") && (
+      {draft && (
         <form
           className="request-edit-form"
           onSubmit={(event) => {
