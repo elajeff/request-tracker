@@ -26,7 +26,9 @@ Start PostgreSQL and the backend:
 docker compose up --build -d --wait
 ```
 
-The API is at `http://localhost:8080`. To run the backend from source instead, start only the database and use `SESSION_COOKIE_SECURE=false` for plain HTTP:
+Compose can finish while the API is still starting. Wait for [API readiness](http://localhost:8080/actuator/health/readiness) to return HTTP 200 before using the frontend.
+
+To run the backend from source instead, start only the database and use `SESSION_COOKIE_SECURE=false` for plain HTTP:
 
 ```sh
 docker compose up -d --wait postgres

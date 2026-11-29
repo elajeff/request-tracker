@@ -30,10 +30,12 @@ Availability, as a fraction (Prometheus):
 
 ```promql
 1 - (
-  sum(increase(http_server_requests_seconds_count{job="request-tracker",uri!~"/actuator/.*",status=~"5.."}[7d]))
-  / sum(increase(http_server_requests_seconds_count{job="request-tracker",uri!~"/actuator/.*"}[7d]))
+  (sum(increase(http_server_requests_seconds_count{job="request-tracker",uri!~"/actuator/.*",status=~"5.."}[7d])) or vector(0))
+  / (sum(increase(http_server_requests_seconds_count{job="request-tracker",uri!~"/actuator/.*"}[7d])) > 0)
 )
 ```
+
+This returns 100% when there is traffic and no 5xx responses. A window with no traffic has no result.
 
 On the canary cluster (job `request-tracker-delivery`, window `[1h]`) this read 99.04% an hour after the broken-release test, below the target, because the broken pod answered about a quarter of the requests with 500 until the rollout was aborted. The objective is doing its job: that release would have used up the budget quickly.
 
