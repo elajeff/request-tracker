@@ -67,7 +67,7 @@ spec:
       containers:
         - name: prometheus
           image: prom/prometheus:v3.10.0@sha256:4a61322ac1103a0e3aea2a61ef1718422a48fa046441f299d71e660a3bc71ae9
-          args: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.path=/prometheus, --storage.tsdb.retention.time=2h]
+          args: [--config.file=/etc/prometheus/prometheus.yml, --enable-feature=auto-reload-config, --storage.tsdb.path=/prometheus, --storage.tsdb.retention.time=2h]
           ports: [{name: http, containerPort: 9090}]
           securityContext:
             allowPrivilegeEscalation: false
