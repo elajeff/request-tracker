@@ -169,16 +169,20 @@ def ensure_credentials(body, retain):
         "data": {"username": encode("preview"), "password": encode(secrets.token_urlsafe(32))}})
 
 
+def nginx_config(prefix):
+    return (f"server {{ listen 8080; root /usr/share/nginx/html; location / {{ try_files $uri $uri/ /index.html; }} "
+            f"location /api/ {{ proxy_pass http://{prefix}-backend:8080; }} }}")
+
+
 def supporting_objects(body):
     prefix, uid = names(body), body["metadata"]["uid"]
-    nginx = (f"server {{ listen 8080; root /usr/share/nginx/html; location / {{ try_files $uri $uri/ /index.html; }} "
-             f"location /api/ {{ proxy_pass http://{prefix}-backend:8080; }} }}")
     own_pods = {"podSelector": {"matchLabels": {OWNER: uid}}}
     dns = {"to": [{"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}},
                    "podSelector": {"matchLabels": {"k8s-app": "kube-dns"}}}],
            "ports": [{"protocol": "UDP", "port": 53}, {"protocol": "TCP", "port": 53}]}
     objects = [
-        {"apiVersion": "v1", "kind": "ConfigMap", "metadata": metadata(body, prefix + "-nginx"), "data": {"default.conf": nginx}},
+        {"apiVersion": "v1", "kind": "ConfigMap", "metadata": metadata(body, prefix + "-nginx"),
+         "data": {"default.conf": nginx_config(prefix)}},
         {"apiVersion": "networking.k8s.io/v1", "kind": "NetworkPolicy", "metadata": metadata(body, prefix + "-isolation"),
          "spec": {**own_pods, "policyTypes": ["Ingress", "Egress"], "ingress": [{"from": [own_pods]}],
                   "egress": [{"to": [own_pods]}, dns]}},
@@ -199,15 +203,20 @@ def deployments(body):
     backend_env = [{"name": "SPRING_DATASOURCE_URL", "value": f"jdbc:postgresql://{prefix}-db:5432/preview"},
                    {"name": "SPRING_DATASOURCE_USERNAME", "valueFrom": credential("username")},
                    {"name": "SPRING_DATASOURCE_PASSWORD", "valueFrom": credential("password")}]
+    frontend = deployment(body, "frontend", spec["frontendImage"],
+                          volumes=[{"name": "nginx", "configMap": {"name": prefix + "-nginx"}}],
+                          mounts=[{"name": "nginx", "mountPath": "/etc/nginx/conf.d/default.conf", "subPath": "default.conf"}])
+    # The subPath mount only picks up ConfigMap changes when the pod is replaced.
+    frontend["spec"]["template"]["metadata"]["annotations"] = {
+        "checksum/nginx": hashlib.sha256(nginx_config(prefix).encode()).hexdigest(),
+    }
     return [
         deployment(body, "db", DATABASE_IMAGE, db_env,
                    [{"name": "data", "persistentVolumeClaim": {"claimName": prefix + "-data"}}],
                    [{"name": "data", "mountPath": "/var/lib/postgresql/data"}]),
         deployment(body, "backend", spec["backendImage"], backend_env,
                    [{"name": "tmp", "emptyDir": {}}], [{"name": "tmp", "mountPath": "/tmp"}]),
-        deployment(body, "frontend", spec["frontendImage"],
-                   volumes=[{"name": "nginx", "configMap": {"name": prefix + "-nginx"}}],
-                   mounts=[{"name": "nginx", "mountPath": "/etc/nginx/conf.d/default.conf", "subPath": "default.conf"}]),
+        frontend,
     ]
 
 

@@ -57,6 +57,16 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse(c.contains({"replicas": 2}, {"replicas": 1}))
         self.assertFalse(c.contains({"env": [{"name": "FOREIGN"}]}, {"env": []}))
 
+    def test_nginx_config_change_only_updates_frontend(self):
+        body = self.body()
+        body["spec"] = {"backendImage": "backend:1", "frontendImage": "frontend:1"}
+        before = c.deployments(body)
+        with patch.object(c, "nginx_config", return_value="server {}"):
+            after = c.deployments(body)
+
+        self.assertEqual(before[:2], after[:2])
+        self.assertNotEqual(before[2]["spec"]["template"], after[2]["spec"]["template"])
+
     def test_lost_credentials_are_not_regenerated_for_existing_storage(self):
         body = self.body()
         body["metadata"]["creationTimestamp"] = dt.datetime.now(dt.timezone.utc).isoformat()
