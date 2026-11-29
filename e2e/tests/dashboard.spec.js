@@ -212,19 +212,32 @@ test('request creation failures keep input and the created request appears once 
   await loginUi(page);
   await page.getByRole('searchbox', { name: 'Search requests' }).fill('dashboard-status');
   const form = page.getByRole('complementary', { name: 'Create request' });
-  await form.getByRole('textbox', { name: /^Title/ }).fill('dashboard-status created');
+  const title = form.getByRole('textbox', { name: /^Title/ });
+  await title.fill('dashboard-status created');
   await form.getByRole('textbox', { name: /^Description/ }).fill('Retained on failure');
   let calls = 0;
-  await page.route('**/api/requests', route => {
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/api/requests', async route => {
     if (route.request().method() === 'POST') {
       calls++;
+      await held;
       return route.fulfill({ status: 503, json: { detail: 'Creation unavailable' } });
     }
     return route.continue();
   });
-  await form.getByRole('button', { name: 'Create request', exact: true }).click();
+  const pending = page.waitForRequest(r => new URL(r.url()).pathname === '/api/requests' && r.method() === 'POST');
+  try {
+    await form.getByRole('button', { name: 'Create request', exact: true }).click();
+    await pending;
+    await title.press('End');
+    await title.press('X');
+    await expect(title).toHaveValue('dashboard-status created');
+  } finally {
+    release();
+  }
   await expect(page.locator('#notice')).toContainText('Creation unavailable');
-  await expect(form.getByRole('textbox', { name: /^Title/ })).toHaveValue('dashboard-status created');
+  await expect(title).toHaveValue('dashboard-status created');
   expect(calls).toBe(1);
   await page.unroute('**/api/requests');
   await form.getByRole('button', { name: 'Create request', exact: true }).click();

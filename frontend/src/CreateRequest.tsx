@@ -60,6 +60,7 @@ export function CreateRequest({
           required
           maxLength={120}
           value={title}
+          readOnly={busy}
           onChange={(event) => setTitle(event.target.value)}
         />
         <small className="field-hint">{title.length} / 120</small>
@@ -73,6 +74,7 @@ export function CreateRequest({
           maxLength={2000}
           rows={4}
           value={description}
+          readOnly={busy}
           onChange={(event) => setDescription(event.target.value)}
         />
         <small className="field-hint">{description.length} / 2000</small>
@@ -82,6 +84,7 @@ export function CreateRequest({
           <span>Priority</span>
           <select
             value={priority}
+            disabled={busy}
             onChange={(event) => setPriority(event.target.value)}
           >
             {requestPriorities.map((value) => (
