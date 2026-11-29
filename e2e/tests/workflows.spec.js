@@ -168,6 +168,40 @@ test('a comment added from the card is listed with its author and kept after a r
   await expect(comments.getByRole('listitem')).toHaveText(/Called the requester back/);
 });
 
+test('refreshing comments shows new replies and keeps a comment posted during the refresh', async ({ page, request }) => {
+  await search(page, 'e2e-comment-refresh');
+  const created = await create(page, 'e2e-comment-refresh thread');
+  const item = card(page, created.title);
+  const path = `/api/requests/${created.id}/comments`;
+  await api(request, 'POST', path, { body: 'Initial comment' });
+  await item.getByText('Comments', { exact: true }).click();
+  const comments = item.getByRole('list', { name: `Comments on ${created.title}` })
+    .getByRole('listitem').getByRole('paragraph');
+  await expect(comments).toHaveText(['Initial comment']);
+
+  await api(request, 'POST', path, { body: 'Posted from a different session' });
+  let release, fetched;
+  const held = new Promise(resolve => { release = resolve; });
+  const snapshot = new Promise(resolve => { fetched = resolve; });
+  await page.route(`**${path}?*`, async route => {
+    const response = await route.fetch();
+    fetched();
+    await held;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  try {
+    await item.getByRole('button', { name: 'Refresh comments' }).click();
+    await snapshot;
+    await item.getByRole('textbox', { name: 'New comment' }).fill('Posted during refresh');
+    await mutate(page, 'POST', path, () => item.getByRole('button', { name: 'Add comment' }).click());
+  } finally {
+    release();
+  }
+  await expect(comments).toHaveText([
+    'Posted during refresh', 'Posted from a different session', 'Initial comment',
+  ]);
+});
+
 test('search and staff filters paginate queue and history without shifts or duplicates', async ({ page, request }) => {
   const person = await api(request, 'POST', '/api/staff', { name: 'E2E pages primary' });
   const other = await api(request, 'POST', '/api/staff', { name: 'E2E pages other' });
