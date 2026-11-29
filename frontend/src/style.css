@@ -883,7 +883,7 @@ h1 {
   margin-top: 1rem;
 }
 
-:where(button, summary, a):focus-visible {
+:where(button, summary, a, .request-card):focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 3px;
 }
