@@ -225,6 +225,7 @@ export function RequestCard({
               required
               maxLength={120}
               value={draft.title}
+              readOnly={busy}
               onChange={(event) =>
                 setDraft({ ...draft, title: event.target.value })
               }
@@ -237,6 +238,7 @@ export function RequestCard({
               rows={3}
               maxLength={2000}
               value={draft.description}
+              readOnly={busy}
               onChange={(event) =>
                 setDraft({ ...draft, description: event.target.value })
               }

@@ -13,6 +13,7 @@ export function Comments({
   const [cursor, setCursor] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
   const lock = useRef(false);
@@ -52,6 +53,7 @@ export function Comments({
           event.preventDefault();
           if (posting.current) return;
           posting.current = true;
+          setSaving(true);
           setError("");
           try {
             const created = await api<RequestComment>(
@@ -65,6 +67,7 @@ export function Comments({
             setError(`Could not add comment: ${errorMessage(failure)}`);
           } finally {
             posting.current = false;
+            setSaving(false);
           }
         }}
       >
@@ -75,11 +78,16 @@ export function Comments({
             maxLength={2000}
             rows={3}
             value={text}
+            readOnly={saving}
             onChange={(event) => setText(event.target.value)}
           />
           <small className="field-hint">{text.length} / 2000</small>
         </label>
-        <button className="button button-primary" disabled={!text.trim()}>
+        <button
+          className="button button-primary"
+          disabled={!text.trim()}
+          aria-disabled={saving}
+        >
           Add comment
         </button>
       </form>
