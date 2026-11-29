@@ -4,7 +4,7 @@ metadata:
   name: demo
   namespace: preview-lab
 spec:
-  backendImage: request-tracker:k3s-e4a0d80-20261028063718
-  frontendImage: request-tracker-frontend:k3s-e4a0d80-20261028063718
+  backendImage: request-tracker:k3s-a185137-20261129205849
+  frontendImage: request-tracker-frontend:k3s-a185137-20261129205849
   ttlSeconds: 3600
   storageRetentionPolicy: Retain
