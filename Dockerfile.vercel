@@ -1,0 +1,34 @@
+FROM node:24-alpine AS frontend
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/index.html frontend/vite.config.ts frontend/tsconfig.json ./
+COPY frontend/src/ src/
+COPY frontend/public/ public/
+RUN npm run build
+
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /workspace
+
+COPY .mvn/ .mvn/
+COPY mvnw pom.xml ./
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
+# Download dependencies in their own layer so a source change does not fetch them again.
+RUN ./mvnw --batch-mode --no-transfer-progress dependency:go-offline
+
+COPY src/ src/
+# Spring Boot serves static/ from the classpath, so the jar carries the frontend and no nginx is needed.
+COPY --from=frontend /app/dist/ src/main/resources/static/
+RUN ./mvnw --batch-mode --no-transfer-progress package -DskipTests
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+
+RUN useradd --system --uid 10001 --create-home appuser
+COPY --from=build --chown=appuser:appuser /workspace/target/request-tracker.jar /app/app.jar
+
+# Without nginx in front, every exposed endpoint is public, so leave Prometheus out.
+ENV MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health
+USER 10001:10001
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]
