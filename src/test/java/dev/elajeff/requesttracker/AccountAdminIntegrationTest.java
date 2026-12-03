@@ -20,7 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"server.servlet.session.cookie.secure=false", "demo.password=demo-password-for-tests"})
+        properties = {"server.servlet.session.cookie.secure=false", "demo.password=demo-password-for-tests",
+                "demo.owner=demo-owner"})
 class AccountAdminIntegrationTest extends SupportApiTest {
     @Value("${local.server.port}") private int port;
     @Value("${demo.password}") private String demoPassword;
@@ -178,6 +179,11 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         assertEquals(403, send("PATCH", "/api/accounts/demo-requester/role", Map.of("role", "SUPPORT")).statusCode());
         assertEquals(403, send("PUT", "/api/accounts/demo-support/password", Map.of("password", password())).statusCode());
         login("demo-support", demoPassword);
+    }
+
+    @Test
+    void demoOwnerPasswordCannotBeReset() throws Exception {
+        assertEquals(403, send("PUT", "/api/accounts/demo-owner/password", Map.of("password", password())).statusCode());
     }
 
     private HttpResponse<String> send(String method, String path, Object body) throws Exception {

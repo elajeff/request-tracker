@@ -30,13 +30,15 @@ public class AccountAdministration {
     private final AccountRepository accounts;
     private final ServiceRequestRepository requests;
     private final String demoPassword;
+    private final String demoOwner;
 
     public AccountAdministration(PasswordEncoder passwords, AccountRepository accounts, ServiceRequestRepository requests,
-            @Value("${demo.password:}") String demoPassword) {
+            @Value("${demo.password:}") String demoPassword, @Value("${demo.owner:}") String demoOwner) {
         this.passwords = passwords;
         this.accounts = accounts;
         this.requests = requests;
         this.demoPassword = demoPassword;
+        this.demoOwner = demoOwner;
     }
 
     // Runs on every start and puts back the password, enabled flag and role of existing demo rows.
@@ -76,7 +78,7 @@ public class AccountAdministration {
     @Transactional
     public Account setEnabled(String username, boolean enabled) {
         validateUsername(username);
-        keepDemoAccount(username);
+        keepProtectedAccount(username);
         if (!enabled) keepOneSupport(username);
         Account account = found(accounts.setEnabled(username, enabled));
         if (!enabled) accounts.deleteSessions(username);
@@ -86,7 +88,7 @@ public class AccountAdministration {
     @Transactional
     public Account changeRole(String username, String role) {
         validateUsername(username);
-        keepDemoAccount(username);
+        keepProtectedAccount(username);
         AccountRole newRole = parseRole(role);
         Account current = found(accounts.find(username));
         if (current.role() == newRole) return current;
@@ -100,7 +102,7 @@ public class AccountAdministration {
     @Transactional
     public void resetPassword(String username, String password) {
         validateUsername(username);
-        keepDemoAccount(username);
+        keepProtectedAccount(username);
         validatePassword(password);
         found(accounts.setPasswordHash(username, passwords.encode(password)));
         accounts.deleteSessions(username);
@@ -126,9 +128,10 @@ public class AccountAdministration {
         }
     }
 
-    private void keepDemoAccount(String username) {
-        if (!demoPassword.isEmpty() && DEMO_ACCOUNTS.containsKey(username)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Demo accounts cannot be changed");
+    // Anyone can sign in as demo-support, so demo mode also locks the account named by demo.owner.
+    private void keepProtectedAccount(String username) {
+        if (!demoPassword.isEmpty() && (DEMO_ACCOUNTS.containsKey(username) || username.equals(demoOwner))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Demo and owner accounts cannot be changed");
         }
     }
 

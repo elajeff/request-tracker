@@ -20,4 +20,5 @@ jobs:
       - name: Reset demo database
         env:
           DEMO_DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+          DEMO_OWNER: ${{ vars.DEMO_OWNER }}
         run: psql "$DEMO_DATABASE_URL" -v ON_ERROR_STOP=1 -f demo/reset.sql
