@@ -330,6 +330,7 @@ h1 {
 .search-symbol {
   color: #97a1b3;
   font-size: 19px;
+  text-box: trim-both ex alphabetic;
 }
 
 .search-field input {
