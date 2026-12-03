@@ -19,6 +19,7 @@ import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.session.web.http.DefaultCookieSerializer;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -49,11 +50,19 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.GET,
                         "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness",
                         "/actuator/prometheus", "/api/session").permitAll()
+                // The page and its files, which Spring serves only in the Dockerfile.vercel image.
+                .requestMatchers(HttpMethod.GET,
+                        "/", "/index.html", "/assets/**", "/favicon.ico", "/apple-touch-icon.png").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/session/login").permitAll()
                 .requestMatchers("/api/staff/**", "/api/accounts/**").hasRole("SUPPORT")
                 .requestMatchers(HttpMethod.PATCH, "/api/requests/**").hasRole("SUPPORT")
                 .requestMatchers("/api/requests/**", "/api/session/logout").authenticated()
                 .anyRequest().denyAll())
+                // Same policy as frontend/security-headers.conf, for when there is no nginx in front.
+                .headers(headers -> headers
+                        .contentSecurityPolicy(policy -> policy.policyDirectives(
+                                "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'"))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.SAME_ORIGIN)))
                 .formLogin(form -> form.loginPage("/").loginProcessingUrl("/api/session/login")
                         .successHandler((request, response, authentication) -> response.setStatus(204))
                         .failureHandler((request, response, error) -> jsonError(response, 401, "Invalid username or password")))

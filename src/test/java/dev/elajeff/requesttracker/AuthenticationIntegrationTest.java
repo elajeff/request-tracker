@@ -103,6 +103,19 @@ class AuthenticationIntegrationTest {
     }
 
     @Test
+    void pageFilesAreOpenAndResponsesCarryTheBrowserPolicies() throws Exception {
+        var anonymous = new ApiSession(port, json);
+        var session = anonymous.send("GET", "/api/session", null);
+        assertEquals("same-origin", session.headers().firstValue("Referrer-Policy").orElseThrow());
+        assertTrue(session.headers().firstValue("Content-Security-Policy").orElseThrow().contains("frame-ancestors 'none'"));
+        // The frontend build is only on the classpath in the Dockerfile.vercel image, so open page paths are 404 here.
+        for (String path : List.of("/", "/assets/missing.js")) {
+            assertEquals(404, anonymous.send("GET", path, null).statusCode());
+        }
+        assertEquals(401, anonymous.send("GET", "/missing", null).statusCode());
+    }
+
+    @Test
     void requestersCannotForgeFieldsOrUseSupportActions() throws Exception {
         var requester = account("REQUESTER");
         var other = account("REQUESTER");
