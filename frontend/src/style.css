@@ -506,7 +506,6 @@ h1 {
 .form-field textarea,
 .form-field select,
 .staff-record input,
-.account-record input,
 .account-record select {
   width: 100%;
   min-width: 0;
@@ -525,7 +524,6 @@ h1 {
 .form-field textarea:focus,
 .form-field select:focus,
 .staff-record input:focus,
-.account-record input:focus,
 .account-record select:focus {
   border-color: #9eafea;
   box-shadow: 0 0 0 3px #3459d70c;
@@ -777,7 +775,8 @@ h1 {
   margin-top: 16px;
 }
 
-.assignment-form .form-field {
+.assignment-form .form-field,
+.account-record .form-field {
   flex: 1;
   min-width: 180px;
 }
@@ -830,16 +829,28 @@ h1 {
   flex-wrap: wrap;
   gap: 8px;
   padding-block: 12px;
-  border-bottom: 1px solid #dce3ee;
+}
+
+.staff-record + .staff-record,
+.account-record + .account-record {
+  border-top: 1px solid #dce3ee;
 }
 
 .staff-directory .muted,
 .account-directory .muted {
+  margin-block: 8px;
   font-size: 11px;
 }
 
 .staff-directory .notice,
 .account-directory .notice {
+  margin-top: 8px;
+}
+
+.staff-directory > .button,
+.account-directory > .button {
+  display: flex;
+  width: 100%;
   margin-top: 8px;
 }
 
@@ -853,6 +864,10 @@ h1 {
   width: auto;
 }
 
+.account-record .button {
+  align-self: end;
+}
+
 .assignment-select {
   max-width: 100%;
 }
@@ -861,6 +876,7 @@ h1 {
 #account-create-form {
   display: grid;
   gap: 8px;
+  margin-bottom: 8px;
 }
 
 .history-list,
