@@ -1,6 +1,10 @@
 -- Puts the public demo database back to a small set of sample requests.
--- Keeps demo-requester and demo-support and their sessions. If they don't exist yet, their
--- requests get no owner, their history entries no actor, and their comments are skipped.
+-- Keeps demo-requester, demo-support, the account named by the DEMO_OWNER environment variable
+-- (if set) and their sessions. If the demo accounts don't exist yet, their requests get no owner,
+-- their history entries no actor, and their comments are skipped.
+-- Needs psql 15 or newer for \getenv. demo_owner stays empty when DEMO_OWNER is unset.
+\set demo_owner ''
+\getenv demo_owner DEMO_OWNER
 BEGIN;
 
 DELETE FROM request_comments;
@@ -8,8 +12,8 @@ DELETE FROM request_history;
 DELETE FROM service_requests;
 DELETE FROM support_staff;
 -- Signed-out sessions (no principal) stay: they hold the CSRF token the sign-in form posts.
-DELETE FROM spring_session WHERE principal_name NOT IN ('demo-requester', 'demo-support');
-DELETE FROM login_accounts WHERE username NOT IN ('demo-requester', 'demo-support');
+DELETE FROM spring_session WHERE principal_name NOT IN ('demo-requester', 'demo-support', :'demo_owner');
+DELETE FROM login_accounts WHERE username NOT IN ('demo-requester', 'demo-support', :'demo_owner');
 
 -- Hashes of random strings nobody kept, so signing in as these accounts always fails.
 INSERT INTO login_accounts (id, username, password_hash, role) VALUES
