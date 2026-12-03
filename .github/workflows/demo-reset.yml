@@ -1,0 +1,23 @@
+name: Demo reset
+
+on:
+  schedule:
+    # Not at minute 0: GitHub may delay or drop scheduled runs at the start of the hour.
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reset:
+    name: Reset demo data
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Reset demo database
+        env:
+          DEMO_DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+        run: psql "$DEMO_DATABASE_URL" -v ON_ERROR_STOP=1 -f demo/reset.sql
