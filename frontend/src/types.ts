@@ -63,4 +63,5 @@ export interface SessionView {
   user: { id: string; username: string; role: Role } | null;
   csrfToken: string;
   csrfHeaderName: string;
+  demoPassword: string | null;
 }

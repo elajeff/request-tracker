@@ -36,6 +36,7 @@ class AuthenticationIntegrationTest {
     void loginRotatesSessionAndLogoutRequiresCsrfAndInvalidatesIt() throws Exception {
         var client = new ApiSession(port, json);
         assertTrue(client.session().get("user").isNull());
+        assertTrue(client.session().path("demoPassword").isNull());
         String initialCookie = cookie(client);
         String username = username();
         String password = UUID.randomUUID().toString();

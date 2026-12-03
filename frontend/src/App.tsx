@@ -7,6 +7,28 @@ export function App() {
   const auth = useSession();
   const [connected, setConnected] = useState(true);
   const [busy, setBusy] = useState(false);
+  const demoPassword = auth.session?.demoPassword;
+
+  async function signIn(username: string, password: string) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await auth.api<void>("/api/session/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({ username, password }),
+      });
+      auth.clear("");
+      await auth.refresh();
+    } catch (error) {
+      auth.setNotice(errorMessage(error));
+      await auth.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -55,28 +77,11 @@ export function App() {
               if (busy) return;
               const form = event.currentTarget;
               const data = new FormData(form);
-              const body = new URLSearchParams({
-                username: String(data.get("username")),
-                password: String(data.get("password")),
-              });
               form.reset();
-              setBusy(true);
-              try {
-                await auth.api<void>("/api/session/login", {
-                  method: "POST",
-                  headers: {
-                    "Content-Type": "application/x-www-form-urlencoded",
-                  },
-                  body,
-                });
-                auth.clear("");
-                await auth.refresh();
-              } catch (error) {
-                auth.setNotice(errorMessage(error));
-                await auth.refresh();
-              } finally {
-                setBusy(false);
-              }
+              await signIn(
+                String(data.get("username")),
+                String(data.get("password")),
+              );
             }}
           >
             <label className="form-field">
@@ -104,6 +109,24 @@ export function App() {
               Sign in
             </button>
           </form>
+          {demoPassword && (
+            <div className="edit-actions login-demo">
+              <button
+                className="button button-secondary"
+                aria-disabled={busy}
+                onClick={() => void signIn("demo-requester", demoPassword)}
+              >
+                Try as requester
+              </button>
+              <button
+                className="button button-secondary"
+                aria-disabled={busy}
+                onClick={() => void signIn("demo-support", demoPassword)}
+              >
+                Try as support
+              </button>
+            </div>
+          )}
           <p className="login-status" role="status">
             {auth.notice}
           </p>
