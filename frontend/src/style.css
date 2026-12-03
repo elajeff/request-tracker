@@ -896,6 +896,14 @@ h1 {
   margin-bottom: 1rem;
 }
 
+.login-demo {
+  margin-top: 1rem;
+}
+
+.login-demo .button {
+  flex: 1;
+}
+
 .login-status {
   margin-top: 1rem;
 }

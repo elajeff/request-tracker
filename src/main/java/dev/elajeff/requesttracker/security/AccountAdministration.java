@@ -2,10 +2,14 @@ package dev.elajeff.requesttracker.security;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -15,17 +19,39 @@ import org.springframework.web.server.ResponseStatusException;
 import dev.elajeff.requesttracker.PageLimit;
 import dev.elajeff.requesttracker.requests.ServiceRequestRepository;
 
-// Shared by the admin API and the command line, so both apply the same rules.
+// Shared by the admin API and the command line, so both apply the same rules. Also sets up the demo accounts at startup.
 @Service
 public class AccountAdministration {
+    // Public on purpose: the sign-in page offers these accounts and their password to every visitor.
+    private static final Map<String, AccountRole> DEMO_ACCOUNTS =
+            Map.of("demo-requester", AccountRole.REQUESTER, "demo-support", AccountRole.SUPPORT);
+
     private final PasswordEncoder passwords;
     private final AccountRepository accounts;
     private final ServiceRequestRepository requests;
+    private final String demoPassword;
 
-    public AccountAdministration(PasswordEncoder passwords, AccountRepository accounts, ServiceRequestRepository requests) {
+    public AccountAdministration(PasswordEncoder passwords, AccountRepository accounts, ServiceRequestRepository requests,
+            @Value("${demo.password:}") String demoPassword) {
         this.passwords = passwords;
         this.accounts = accounts;
         this.requests = requests;
+        this.demoPassword = demoPassword;
+    }
+
+    // Runs on every start and puts back the password, enabled flag and role of existing demo rows.
+    @EventListener(ApplicationReadyEvent.class)
+    public void saveDemoAccounts() {
+        if (demoPassword.isEmpty()) return;
+        validatePassword(demoPassword);
+        DEMO_ACCOUNTS.forEach((username, role) -> {
+            String hash = passwords.encode(demoPassword);
+            if (accounts.insert(UUID.randomUUID(), username, hash, role).isEmpty()) {
+                accounts.setPasswordHash(username, hash);
+                accounts.setEnabled(username, true);
+                accounts.setRole(username, role);
+            }
+        });
     }
 
     public AccountPage findPage(String cursor, int limit, String query) {
@@ -50,6 +76,7 @@ public class AccountAdministration {
     @Transactional
     public Account setEnabled(String username, boolean enabled) {
         validateUsername(username);
+        keepDemoAccount(username);
         if (!enabled) keepOneSupport(username);
         Account account = found(accounts.setEnabled(username, enabled));
         if (!enabled) accounts.deleteSessions(username);
@@ -59,6 +86,7 @@ public class AccountAdministration {
     @Transactional
     public Account changeRole(String username, String role) {
         validateUsername(username);
+        keepDemoAccount(username);
         AccountRole newRole = parseRole(role);
         Account current = found(accounts.find(username));
         if (current.role() == newRole) return current;
@@ -72,6 +100,7 @@ public class AccountAdministration {
     @Transactional
     public void resetPassword(String username, String password) {
         validateUsername(username);
+        keepDemoAccount(username);
         validatePassword(password);
         found(accounts.setPasswordHash(username, passwords.encode(password)));
         accounts.deleteSessions(username);
@@ -94,6 +123,12 @@ public class AccountAdministration {
         var support = accounts.lockEnabledSupportUsernames();
         if (support.equals(List.of(username))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "At least one active SUPPORT account is required");
+        }
+    }
+
+    private void keepDemoAccount(String username) {
+        if (!demoPassword.isEmpty() && DEMO_ACCOUNTS.containsKey(username)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Demo accounts cannot be changed");
         }
     }
 

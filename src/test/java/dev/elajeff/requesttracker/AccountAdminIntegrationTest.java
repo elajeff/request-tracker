@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import dev.elajeff.requesttracker.security.AccountAdministration;
@@ -19,13 +20,15 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "server.servlet.session.cookie.secure=false")
+        properties = {"server.servlet.session.cookie.secure=false", "demo.password=demo-password-for-tests"})
 class AccountAdminIntegrationTest extends SupportApiTest {
     @Value("${local.server.port}") private int port;
+    @Value("${demo.password}") private String demoPassword;
     @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private AccountAdministration accounts;
     @Autowired private TransactionTemplate transactions;
+    @Autowired private PasswordEncoder passwords;
 
     @Test
     void supportCreatesListsAndDisablesAccounts() throws Exception {
@@ -156,6 +159,25 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         accounts.setEnabled(last, false);
         accounts.setEnabled(last, true);
         accounts.changeRole(last, "REQUESTER");
+    }
+
+    @Test
+    void demoAccountsSignInWithThePasswordTheSessionShows() throws Exception {
+        // As if DEMO_PASSWORD had changed, and demo-requester was changed while demo mode was off.
+        jdbc.update("UPDATE login_accounts SET password_hash = ? WHERE username = 'demo-support'", passwords.encode(password()));
+        jdbc.update("UPDATE login_accounts SET enabled = false, role = 'SUPPORT' WHERE username = 'demo-requester'");
+        accounts.saveDemoAccounts();
+        assertEquals(demoPassword, new ApiSession(port, json).session().get("demoPassword").asText());
+        assertEquals("REQUESTER", login("demo-requester", demoPassword).session().get("user").get("role").asText());
+        assertEquals("SUPPORT", login("demo-support", demoPassword).session().get("user").get("role").asText());
+    }
+
+    @Test
+    void demoAccountsRejectDisableRoleChangeAndPasswordReset() throws Exception {
+        assertEquals(403, send("PATCH", "/api/accounts/demo-requester/enabled", Map.of("enabled", false)).statusCode());
+        assertEquals(403, send("PATCH", "/api/accounts/demo-requester/role", Map.of("role", "SUPPORT")).statusCode());
+        assertEquals(403, send("PUT", "/api/accounts/demo-support/password", Map.of("password", password())).statusCode());
+        login("demo-support", demoPassword);
     }
 
     private HttpResponse<String> send(String method, String path, Object body) throws Exception {
