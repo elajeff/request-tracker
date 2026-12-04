@@ -44,13 +44,6 @@ jobs:
           SPRING_DATASOURCE_PASSWORD: request_tracker
         run: ./mvnw --batch-mode --no-transfer-progress verify
 
-      - name: Run demo reset twice on the migrated schema
-        env:
-          DEMO_DATABASE_URL: postgresql://request_tracker:request_tracker@localhost:5432/request_tracker
-        run: |
-          psql "$DEMO_DATABASE_URL" -v ON_ERROR_STOP=1 -f demo/reset.sql
-          psql "$DEMO_DATABASE_URL" -v ON_ERROR_STOP=1 -f demo/reset.sql
-
   frontend-build:
     name: Frontend lint and build
     runs-on: ubuntu-latest

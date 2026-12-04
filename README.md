@@ -14,7 +14,7 @@ The screenshot uses made-up example data.
 
 Click **Try as requester** or **Try as support** on the sign-in page.
 
-Everyone shares the same data, and a scheduled job resets it to a small sample set every hour. The demo runs on free plans and shuts down when idle, so the first page load after a quiet spell can take some seconds.
+Everyone shares the same data. If the last reset was over an hour ago when someone opens the page or the app starts, the app puts the data back to a small sample set. Nothing runs on a timer, so an idle demo isn't touched until then. The demo runs on free plans and shuts down when idle, so the first page load after a quiet spell can take some seconds.
 
 ## What it does
 
@@ -77,7 +77,6 @@ Backend tests read `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SP
 | `monitoring/` | Prometheus rules and Grafana dashboard |
 | `delivery/` | Argo CD / Argo Rollouts canary setup and its checks |
 | `preview-controller/` | A small Kubernetes controller for short-lived preview environments |
-| `demo/` | SQL that resets the public demo's data |
 | `docs/` | Guides and design decisions |
 
 ## Deployment

@@ -115,7 +115,7 @@ If the cluster is gone, the dump is the only copy of the data, so keep it somewh
 )
 ```
 
-On startup Flyway should report `No migration necessary`. The latest successful migration should match the backup (V7 for backups made by the current version).
+On startup Flyway should report `No migration necessary`. The latest successful migration should match the backup (V8 for backups made by the current version).
 
 To compare the application data, run this on the old database before the backup and on the new one after the restore. The two outputs should be identical. Omit the `request_comments` line for backups taken before V7.
 
