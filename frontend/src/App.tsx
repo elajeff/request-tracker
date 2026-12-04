@@ -102,9 +102,12 @@ export function App() {
                 required
               />
             </label>
+            {/* The form is cleared on submit, so skip validation while busy and let the busy guard stop the press. */}
             <button
               className="button button-primary"
-              disabled={busy || !auth.session}
+              disabled={!auth.session}
+              aria-disabled={busy}
+              formNoValidate={busy}
             >
               Sign in
             </button>
