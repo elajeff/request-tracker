@@ -8,6 +8,14 @@ Built with Java 21, Spring Boot, PostgreSQL, React and TypeScript. It started as
 
 The screenshot uses made-up example data.
 
+## Live demo
+
+<https://request-tracker-iota.vercel.app>
+
+Click **Try as requester** or **Try as support** on the sign-in page.
+
+Everyone shares the same data, and a scheduled job resets it to a small sample set every hour. The demo runs on free plans and shuts down when idle, so the first page load after a quiet spell can take some seconds.
+
 ## What it does
 
 - Create, edit, search and filter requests, with status (New, In progress, Resolved) and priority.
@@ -43,7 +51,7 @@ npm ci
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. There is no default login; [create the first support account](docs/authentication.md#creating-accounts) from the command line, then manage the rest from the dashboard.
+Open `http://127.0.0.1:5173`. A local setup has no default login; [create the first support account](docs/authentication.md#creating-accounts) from the command line, then manage the rest from the dashboard.
 
 On Windows PowerShell use `.\mvnw.cmd` and `$env:SESSION_COOKIE_SECURE = "false"`.
 
@@ -69,11 +77,14 @@ Backend tests read `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SP
 | `monitoring/` | Prometheus rules and Grafana dashboard |
 | `delivery/` | Argo CD / Argo Rollouts canary setup and its checks |
 | `preview-controller/` | A small Kubernetes controller for short-lived preview environments |
+| `demo/` | SQL that resets the public demo's data |
 | `docs/` | Guides and design decisions |
 
 ## Deployment
 
 Docker Compose runs PostgreSQL and the backend for local development; the dashboard runs through the Vite dev server. On Kubernetes (kind and k3s) the Helm chart deploys all three pieces, with nginx serving the dashboard. The chart has a normal mode and a delivery mode where Argo Rollouts promotes a new backend in steps (25%, 50%, 100%). Prometheus checks the error rate and latency at the 25% and 50% steps, and a bad release is aborted and rolled back automatically.
+
+The live demo doesn't use Kubernetes. `Dockerfile.vercel` builds the dashboard into the backend jar, so a single image on Vercel serves both, with the database on Neon. To deploy your own copy, see [the public demo guide](docs/demo.md).
 
 - [Kubernetes setup](docs/kubernetes.md)
 - [Canary delivery](docs/canary-delivery.md)
@@ -91,7 +102,7 @@ Docker Compose runs PostgreSQL and the backend for local development; the dashbo
 
 ## Limitations
 
-This is a learning project, not a production service. It runs on a single node with one database, its [service-level objectives](docs/slos.md) are only examples, and it makes no zero-downtime claim. The `/actuator/prometheus` metrics endpoint needs no login, so keep it on localhost or inside the cluster. Slow requests right after a backend pod starts were traced to a tight CPU limit; see [canary delivery](docs/canary-delivery.md#known-limits).
+This is a learning project, not a production service. Its Kubernetes setup runs on a single node with one database, its [service-level objectives](docs/slos.md) are only examples, and it makes no zero-downtime claim. The `/actuator/prometheus` metrics endpoint needs no login, so keep it on localhost or inside the cluster; the Vercel image doesn't expose it. Slow requests right after a backend pod starts were traced to a tight CPU limit; see [canary delivery](docs/canary-delivery.md#known-limits).
 
 ## License
 
