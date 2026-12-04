@@ -186,6 +186,22 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         assertEquals(403, send("PUT", "/api/accounts/demo-owner/password", Map.of("password", password())).statusCode());
     }
 
+    @Test
+    void accountListMarksDemoAccountsLockedAndLeavesOutTheOwner() throws Exception {
+        jdbc.update("""
+                INSERT INTO login_accounts (id, username, password_hash, role) VALUES (?, 'demo-owner', ?, 'SUPPORT')
+                ON CONFLICT (username) DO NOTHING
+                """, UUID.randomUUID(), passwords.encode(password()));
+        assertEquals(0, read(send("GET", "/api/accounts?q=demo-owner", null)).get("items").size());
+        JsonNode demo = read(send("GET", "/api/accounts?q=demo-support", null)).get("items").get(0);
+        assertEquals("demo-support", demo.get("username").asText());
+        assertTrue(demo.get("locked").asBoolean());
+
+        String name = username();
+        accounts.create(name, "REQUESTER", password());
+        assertFalse(read(send("GET", "/api/accounts?q=" + name, null)).get("items").get(0).get("locked").asBoolean());
+    }
+
     private HttpResponse<String> send(String method, String path, Object body) throws Exception {
         return support.send(method, path, body == null ? null : json.writeValueAsString(body));
     }

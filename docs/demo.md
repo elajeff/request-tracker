@@ -28,7 +28,7 @@ Unless the copy is a public demo, leave `DEMO_PASSWORD` unset and [create the fi
 
 ## Demo mode
 
-Set `DEMO_PASSWORD` to at least 12 characters (at most 72 bytes). On startup the app creates the `demo-requester` and `demo-support` accounts with that password, or puts their password, role and enabled flag back, and the sign-in page shows **Try as requester** and **Try as support**. Neither account can be disabled, given another role or have its password reset, and the same goes for the account named by `DEMO_OWNER`.
+Set `DEMO_PASSWORD` to at least 12 characters (at most 72 bytes). On startup the app creates the `demo-requester` and `demo-support` accounts with that password, or puts their password, role and enabled flag back, and the sign-in page shows **Try as requester** and **Try as support**. Neither account can be disabled, given another role or have its password reset, and the same goes for the account named by `DEMO_OWNER`. **Manage accounts** shows the demo accounts as locked, with no controls to change them, and leaves out the owner's account.
 
 `GET /api/session` sends the password to every visitor, so don't reuse one from anywhere else, and keep real data out of that database.
 
