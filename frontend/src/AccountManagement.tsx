@@ -278,10 +278,11 @@ function AccountRow({
           own ? `${account.username} (you)` : account.username,
           account.role === "SUPPORT" ? "Support" : "Requester",
           account.enabled ? "Active" : "Disabled",
+          ...(account.locked ? ["Locked in the demo"] : []),
         ].join(" · ")}
       </small>
       {/* Only another support user can change your role or disable you, so nobody locks themselves out. */}
-      {!own && (
+      {!own && !account.locked && (
         <>
           <select
             aria-label={`Role for ${account.username}`}
@@ -310,20 +311,24 @@ function AccountRow({
           </button>
         </>
       )}
-      <label className="form-field">
-        <span>New password</span>
-        <input
-          type="password"
-          aria-label={`New password for ${account.username}`}
-          value={password}
-          autoComplete="new-password"
-          disabled={disabled}
-          onChange={(event) => setPassword(event.target.value)}
-        />
-      </label>
-      <button className="button button-secondary" disabled={disabled}>
-        Reset password
-      </button>
+      {!account.locked && (
+        <>
+          <label className="form-field">
+            <span>New password</span>
+            <input
+              type="password"
+              aria-label={`New password for ${account.username}`}
+              value={password}
+              autoComplete="new-password"
+              disabled={disabled}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </label>
+          <button className="button button-secondary" disabled={disabled}>
+            Reset password
+          </button>
+        </>
+      )}
     </form>
   );
 }

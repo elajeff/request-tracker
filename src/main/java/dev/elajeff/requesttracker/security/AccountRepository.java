@@ -28,12 +28,13 @@ public class AccountRepository implements UserDetailsService {
                 ROW_MAPPER, username).stream().findFirst();
     }
 
-    public List<Account> findPage(String afterUsername, int limit, String query) {
+    public List<Account> findPage(String afterUsername, int limit, String query, String hiddenUsername) {
         return jdbc.query("""
                 SELECT id, username, role, enabled FROM login_accounts
                 WHERE strpos(username, lower(?)) > 0 AND (?::varchar IS NULL OR username > ?)
+                AND (?::varchar IS NULL OR username <> ?)
                 ORDER BY username LIMIT ?
-                """, ROW_MAPPER, query, afterUsername, afterUsername, limit);
+                """, ROW_MAPPER, query, afterUsername, afterUsername, hiddenUsername, hiddenUsername, limit);
     }
 
     // Empty when the username is taken.

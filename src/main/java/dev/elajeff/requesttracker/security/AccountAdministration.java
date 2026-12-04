@@ -61,9 +61,11 @@ public class AccountAdministration {
         if (cursor != null && !validUsername(cursor)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid account cursor");
         }
-        List<Account> rows = accounts.findPage(cursor, limit + 1, query.strip());
-        List<Account> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
-        return new AccountPage(items, rows.size() > limit ? items.getLast().username() : null);
+        List<Account> rows = accounts.findPage(cursor, limit + 1, query.strip(),
+                demoPassword.isEmpty() ? null : demoOwner);
+        List<AccountPage.Item> items = rows.subList(0, Math.min(limit, rows.size())).stream()
+                .map(account -> new AccountPage.Item(account, isProtected(account.username()))).toList();
+        return new AccountPage(items, rows.size() > limit ? items.getLast().account().username() : null);
     }
 
     @Transactional
@@ -130,9 +132,13 @@ public class AccountAdministration {
 
     // Anyone can sign in as demo-support, so demo mode also locks the account named by demo.owner.
     private void keepProtectedAccount(String username) {
-        if (!demoPassword.isEmpty() && (DEMO_ACCOUNTS.containsKey(username) || username.equals(demoOwner))) {
+        if (isProtected(username)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Demo and owner accounts cannot be changed");
         }
+    }
+
+    private boolean isProtected(String username) {
+        return !demoPassword.isEmpty() && (DEMO_ACCOUNTS.containsKey(username) || username.equals(demoOwner));
     }
 
     private static Account found(Optional<Account> account) {

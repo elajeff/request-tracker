@@ -58,6 +58,8 @@ export interface Account {
   username: string;
   role: Role;
   enabled: boolean;
+  /** Only the account list sends this. Demo mode doesn't let anyone change these accounts. */
+  locked?: boolean;
 }
 export interface SessionView {
   user: { id: string; username: string; role: Role } | null;
