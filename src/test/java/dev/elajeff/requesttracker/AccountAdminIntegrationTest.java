@@ -188,10 +188,7 @@ class AccountAdminIntegrationTest extends SupportApiTest {
 
     @Test
     void accountListMarksDemoAccountsLockedAndLeavesOutTheOwner() throws Exception {
-        jdbc.update("""
-                INSERT INTO login_accounts (id, username, password_hash, role) VALUES (?, 'demo-owner', ?, 'SUPPORT')
-                ON CONFLICT (username) DO NOTHING
-                """, UUID.randomUUID(), passwords.encode(password()));
+        saveDemoOwner();
         assertEquals(0, read(send("GET", "/api/accounts?q=demo-owner", null)).get("items").size());
         JsonNode demo = read(send("GET", "/api/accounts?q=demo-support", null)).get("items").get(0);
         assertEquals("demo-support", demo.get("username").asText());
@@ -200,6 +197,31 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         String name = username();
         accounts.create(name, "REQUESTER", password());
         assertFalse(read(send("GET", "/api/accounts?q=" + name, null)).get("items").get(0).get("locked").asBoolean());
+    }
+
+    @Test
+    void pageLoadResetsDemoDataLastResetOverAnHourAgo() throws Exception {
+        saveDemoOwner();
+        assertEquals(201, send("POST", "/api/requests", Map.of("title", "Visitor request", "description", "Old")).statusCode());
+        jdbc.update("UPDATE demo_reset SET last_reset_at = now() - interval '61 minutes'");
+
+        // The reset deletes the account this page load is signed in to.
+        assertTrue(support.session().get("user").isNull());
+        assertEquals(List.of("demo-owner", "demo-requester", "demo-support", "maria.santos", "tom.becker"),
+                jdbc.queryForList("SELECT username FROM login_accounts ORDER BY username", String.class));
+        assertEquals(10, jdbc.queryForObject("SELECT count(*) FROM service_requests", Integer.class));
+
+        String name = username();
+        accounts.create(name, "REQUESTER", password());
+        support.session();
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM login_accounts WHERE username = ?", Integer.class, name));
+    }
+
+    private void saveDemoOwner() {
+        jdbc.update("""
+                INSERT INTO login_accounts (id, username, password_hash, role) VALUES (?, 'demo-owner', ?, 'SUPPORT')
+                ON CONFLICT (username) DO NOTHING
+                """, UUID.randomUUID(), passwords.encode(password()));
     }
 
     private HttpResponse<String> send(String method, String path, Object body) throws Exception {

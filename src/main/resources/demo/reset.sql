@@ -1,19 +1,14 @@
--- Puts the public demo database back to a small set of sample requests.
--- Keeps demo-requester, demo-support, the account named by the DEMO_OWNER environment variable
--- (if set) and their sessions. If the demo accounts don't exist yet, their requests get no owner,
--- their history entries no actor, and their comments are skipped.
--- Needs psql 15 or newer for \getenv. demo_owner stays empty when DEMO_OWNER is unset.
-\set demo_owner ''
-\getenv demo_owner DEMO_OWNER
-BEGIN;
+-- Puts the public demo database back to a small set of sample requests. DemoReset runs it in one
+-- transaction, after saving the demo accounts and putting DEMO_OWNER (may be empty) in demo.owner_name.
+-- Keeps demo-requester, demo-support, the DEMO_OWNER account and their sessions.
 
 DELETE FROM request_comments;
 DELETE FROM request_history;
 DELETE FROM service_requests;
 DELETE FROM support_staff;
 -- Signed-out sessions (no principal) stay: they hold the CSRF token the sign-in form posts.
-DELETE FROM spring_session WHERE principal_name NOT IN ('demo-requester', 'demo-support', :'demo_owner');
-DELETE FROM login_accounts WHERE username NOT IN ('demo-requester', 'demo-support', :'demo_owner');
+DELETE FROM spring_session WHERE principal_name NOT IN ('demo-requester', 'demo-support', current_setting('demo.owner_name'));
+DELETE FROM login_accounts WHERE username NOT IN ('demo-requester', 'demo-support', current_setting('demo.owner_name'));
 
 -- Hashes of random strings nobody kept, so signing in as these accounts always fails.
 INSERT INTO login_accounts (id, username, password_hash, role) VALUES
@@ -121,7 +116,6 @@ FROM (VALUES
 -- Ids follow insert order, and the history panel lists entries by id.
 ORDER BY r.created_at + h.after::interval;
 
--- A comment needs an author account, so comments by a missing demo account are skipped.
 INSERT INTO request_comments (request_id, author_account_id, author_username, body, created_at)
 SELECT r.id, a.id, a.username, c.body, r.created_at + c.after::interval
 FROM (VALUES
@@ -136,5 +130,3 @@ FROM (VALUES
     JOIN sample_requests r ON r.n = c.n
     JOIN login_accounts a ON a.username = c.author
 ORDER BY r.created_at + c.after::interval;
-
-COMMIT;

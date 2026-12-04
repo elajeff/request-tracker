@@ -41,7 +41,7 @@ public class AccountAdministration {
         this.demoOwner = demoOwner;
     }
 
-    // Runs on every start and puts back the password, enabled flag and role of existing demo rows.
+    // Runs on every start and demo reset, and puts back the password, enabled flag and role of existing demo rows.
     @EventListener(ApplicationReadyEvent.class)
     public void saveDemoAccounts() {
         if (demoPassword.isEmpty()) return;
