@@ -83,7 +83,7 @@ Backend tests read `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SP
 
 Docker Compose runs PostgreSQL and the backend for local development; the dashboard runs through the Vite dev server. On Kubernetes (kind and k3s) the Helm chart deploys all three pieces, with nginx serving the dashboard. The chart has a normal mode and a delivery mode where Argo Rollouts promotes a new backend in steps (25%, 50%, 100%). Prometheus checks the error rate and latency at the 25% and 50% steps, and a bad release is aborted and rolled back automatically.
 
-The live demo doesn't use Kubernetes. `Dockerfile.vercel` builds the dashboard into the backend jar, so a single image on Vercel serves both, with the database on Neon. To deploy your own copy, see [the public demo guide](docs/demo.md).
+The live demo doesn't use Kubernetes. `Dockerfile.vercel` builds the dashboard into the backend jar, so a single image on Vercel serves both, with the database on Neon. To deploy your own copy, see [the public demo guide](docs/demo.md). The same image is published to GitHub's container registry and also [runs on Azure Container Apps](docs/azure.md).
 
 - [Kubernetes setup](docs/kubernetes.md)
 - [Canary delivery](docs/canary-delivery.md)
