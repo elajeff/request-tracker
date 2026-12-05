@@ -44,7 +44,7 @@ class AuthenticationIntegrationTest {
         var login = client.login(username, password);
         assertEquals(204, login.statusCode());
         assertTrue(!initialCookie.equals(cookie(client)), "Login must rotate the session identifier");
-        assertEquals(username, client.session().get("user").get("username").asText());
+        assertEquals(username, client.session().get("user").get("username").asString());
         String sessionCookie = login.headers().allValues("set-cookie").toString();
         assertTrue(sessionCookie.contains("HttpOnly"));
         assertTrue(sessionCookie.contains("SameSite=Lax"));
@@ -77,7 +77,7 @@ class AuthenticationIntegrationTest {
         assertEquals(disabled.body(), wrong.body());
         // Direct database deactivation must also invalidate an already authenticated session.
         var live = account("REQUESTER");
-        String name = live.session().get("user").get("username").asText();
+        String name = live.session().get("user").get("username").asString();
         assertEquals(disabled.body(), errors.login(name, UUID.randomUUID().toString()).body());
         jdbc.update("UPDATE login_accounts SET enabled=false WHERE username=?", name);
         assertEquals(401, live.send("GET", "/api/session", null).statusCode());
@@ -88,7 +88,7 @@ class AuthenticationIntegrationTest {
         var anonymous = new ApiSession(port, json);
         var unauthenticated = anonymous.send("GET", "/api/requests", null);
         assertEquals(401, unauthenticated.statusCode());
-        assertEquals("Sign in required", json.readTree(unauthenticated.body()).get("detail").asText());
+        assertEquals("Sign in required", json.readTree(unauthenticated.body()).get("detail").asString());
         assertEquals(401, anonymous.send("GET", "/api/staff", null).statusCode());
         assertEquals(403, raw(anonymous, "POST", "/api/session/login", "username=missing&password=missing", null).statusCode());
         var support = account("SUPPORT");
@@ -121,7 +121,7 @@ class AuthenticationIntegrationTest {
         var requester = account("REQUESTER");
         var other = account("REQUESTER");
         String id = create(requester, "Owned");
-        String owner = requester.session().get("user").get("id").asText();
+        String owner = requester.session().get("user").get("id").asString();
         assertEquals(owner, jdbc.queryForObject("SELECT owner_id::text FROM service_requests WHERE id=?::uuid", String.class, id));
         for (var forged : List.of(Map.of("ownerId", UUID.randomUUID().toString()), Map.of("role", "SUPPORT"), Map.of("status", "RESOLVED"))) {
             var body = new java.util.HashMap<String, String>(forged);
@@ -156,10 +156,10 @@ class AuthenticationIntegrationTest {
         assertEquals(409, requester.send("PUT", "/api/requests/" + id, "{\"title\":\"Late\",\"description\":\"Late\"}").statusCode());
         var history = json.readTree(requester.send("GET", "/api/requests/" + id + "/history", null).body()).get("items");
         assertEquals(4, history.size());
-        assertEquals(support.session().get("user").get("username").asText(), history.get(0).get("actorUsername").asText());
-        assertEquals("NEW", history.get(0).get("oldValue").asText());
-        assertEquals("IN_PROGRESS", history.get(0).get("newValue").asText());
-        assertEquals(requester.session().get("user").get("username").asText(), history.get(3).get("actorUsername").asText());
+        assertEquals(support.session().get("user").get("username").asString(), history.get(0).get("actorUsername").asString());
+        assertEquals("NEW", history.get(0).get("oldValue").asString());
+        assertEquals("IN_PROGRESS", history.get(0).get("newValue").asString());
+        assertEquals(requester.session().get("user").get("username").asString(), history.get(3).get("actorUsername").asString());
         assertEquals(200, support.send("PUT", "/api/requests/" + id, "{\"title\":\"Support edit\",\"description\":\"Changed\"}").statusCode());
     }
 
@@ -182,9 +182,9 @@ class AuthenticationIntegrationTest {
                 Map.of("title", "Original title", "description", "Requester edit", "original", original)));
         assertEquals(409, stale.statusCode(), stale.body());
         var current = json.readTree(requester.send("GET", path, null).body());
-        assertEquals("Support title", current.get("title").asText());
-        assertEquals("Details", current.get("description").asText());
-        assertEquals("HIGH", current.get("priority").asText());
+        assertEquals("Support title", current.get("title").asString());
+        assertEquals("Details", current.get("description").asString());
+        assertEquals("HIGH", current.get("priority").asString());
     }
 
     @Test
@@ -193,7 +193,7 @@ class AuthenticationIntegrationTest {
         var other = account("REQUESTER");
         var support = account("SUPPORT");
         String query = UUID.randomUUID().toString();
-        String staff = json.readTree(support.send("POST", "/api/staff", "{\"name\":\"Filter target\"}").body()).get("id").asText();
+        String staff = json.readTree(support.send("POST", "/api/staff", "{\"name\":\"Filter target\"}").body()).get("id").asString();
         List<String> owned = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
             String id = create(requester, query);
@@ -213,20 +213,20 @@ class AuthenticationIntegrationTest {
                     + (cursor == null ? "" : "&cursor=" + cursor);
             var page = json.readTree(requester.send("GET", path, null).body());
             assertEquals(6, page.get("counts").get("total").asInt());
-            page.get("items").forEach(item -> found.add(item.get("id").asText()));
-            cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").asText();
+            page.get("items").forEach(item -> found.add(item.get("id").asString()));
+            cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").asString();
         } while (cursor != null);
         assertEquals(owned, found);
         var unassignedPage = json.readTree(requester.send("GET", "/api/requests?q=" + query + "&unassigned=true", null).body());
         assertEquals(1, unassignedPage.get("items").size());
-        assertEquals(unassigned, unassignedPage.get("items").get(0).get("id").asText());
+        assertEquals(unassigned, unassignedPage.get("items").get(0).get("id").asString());
         assertEquals(404, requester.send("GET", "/api/requests/" + legacy, null).statusCode());
         assertEquals(200, support.send("GET", "/api/requests/" + legacy, null).statusCode());
         var first = json.readTree(requester.send("GET", "/api/requests/" + owned.getFirst() + "/history?limit=1", null).body());
         assertFalse(first.get("nextCursor").isNull());
-        String historyPath = "/api/requests/" + owned.getFirst() + "/history?limit=1&cursor=" + first.get("nextCursor").asText();
+        String historyPath = "/api/requests/" + owned.getFirst() + "/history?limit=1&cursor=" + first.get("nextCursor").asString();
         var last = json.readTree(requester.send("GET", historyPath, null).body());
-        assertEquals("CREATED", last.get("items").get(0).get("field").asText());
+        assertEquals("CREATED", last.get("items").get(0).get("field").asString());
         assertTrue(last.get("nextCursor").isNull());
         assertEquals(404, other.send("GET", historyPath, null).statusCode());
     }
@@ -242,13 +242,13 @@ class AuthenticationIntegrationTest {
         assertEquals(201, posted.statusCode(), posted.body());
         assertEquals(201, support.send("POST", path, "{\"body\":\"Second comment\"}").statusCode());
         var items = json.readTree(requester.send("GET", path, null).body()).get("items");
-        assertEquals("Second comment", items.get(0).get("body").asText());
-        assertEquals(support.session().get("user").get("username").asText(), items.get(0).get("authorUsername").asText());
-        assertEquals("First comment", items.get(1).get("body").asText());
-        assertEquals(requester.session().get("user").get("username").asText(), items.get(1).get("authorUsername").asText());
+        assertEquals("Second comment", items.get(0).get("body").asString());
+        assertEquals(support.session().get("user").get("username").asString(), items.get(0).get("authorUsername").asString());
+        assertEquals("First comment", items.get(1).get("body").asString());
+        assertEquals(requester.session().get("user").get("username").asString(), items.get(1).get("authorUsername").asString());
         var first = json.readTree(requester.send("GET", path + "?limit=1", null).body());
-        var older = json.readTree(requester.send("GET", path + "?limit=1&cursor=" + first.get("nextCursor").asText(), null).body());
-        assertEquals("First comment", older.get("items").get(0).get("body").asText());
+        var older = json.readTree(requester.send("GET", path + "?limit=1&cursor=" + first.get("nextCursor").asString(), null).body());
+        assertEquals("First comment", older.get("items").get(0).get("body").asString());
         assertTrue(older.get("nextCursor").isNull());
         assertEquals(400, requester.send("POST", path, "{\"body\":\"   \"}").statusCode());
         assertEquals(404, other.send("GET", path, null).statusCode());
@@ -258,7 +258,7 @@ class AuthenticationIntegrationTest {
     @Test
     void legacyRequestCanBeClaimedOnceAndIsRecordedInHistory() throws Exception {
         var requester = account("REQUESTER");
-        String username = requester.session().get("user").get("username").asText();
+        String username = requester.session().get("user").get("username").asString();
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO service_requests(id,title,description) VALUES (?, 'Legacy', 'Keep')", id);
         accounts.claimLegacy(username, id);
@@ -300,7 +300,7 @@ class AuthenticationIntegrationTest {
         for (String path : List.of("/actuator/health", "/actuator/health/readiness", "/actuator/health/liveness")) {
             var response = anonymous.send("GET", path, null);
             assertEquals(200, response.statusCode());
-            assertEquals("UP", json.readTree(response.body()).get("status").asText());
+            assertEquals("UP", json.readTree(response.body()).get("status").asString());
             assertFalse(response.body().contains("components"));
             assertFalse(response.body().contains("details"));
             assertEquals(403, anonymous.send("POST", path, "{}").statusCode());
@@ -323,7 +323,7 @@ class AuthenticationIntegrationTest {
     private String create(ApiSession client, String title) throws Exception {
         var response = client.send("POST", "/api/requests", json.writeValueAsString(Map.of("title", title, "description", "Details")));
         assertEquals(201, response.statusCode(), response.body());
-        return json.readTree(response.body()).get("id").asText();
+        return json.readTree(response.body()).get("id").asString();
     }
 
     private String username() { return "user-" + UUID.randomUUID(); }

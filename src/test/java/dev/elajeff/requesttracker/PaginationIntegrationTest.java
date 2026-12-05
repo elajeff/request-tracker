@@ -101,8 +101,8 @@ class PaginationIntegrationTest extends SupportApiTest {
         String path = "/api/requests/" + id + "/history?limit=2";
         JsonNode first = page(path);
         assertEquals(List.of(ids.get(3), ids.get(2)), itemIds(first));
-        assertEquals("ASSIGNEE", first.get("items").get(0).get("field").asText());
-        assertEquals("Staff 3", first.get("items").get(0).get("newValue").asText());
+        assertEquals("ASSIGNEE", first.get("items").get(0).get("field").asString());
+        assertEquals("Staff 3", first.get("items").get(0).get("newValue").asString());
         change(id, "New arrival");
         JsonNode last = page(path + "&cursor=" + cursor(first));
         assertEquals(List.of(ids.get(1), ids.get(0)), itemIds(last));
@@ -159,13 +159,13 @@ class PaginationIntegrationTest extends SupportApiTest {
 
     private List<String> itemIds(JsonNode page) {
         List<String> ids = new ArrayList<>();
-        page.get("items").forEach(item -> ids.add(item.get("id").asText()));
+        page.get("items").forEach(item -> ids.add(item.get("id").asString()));
         return ids;
     }
 
     private String cursor(JsonNode page) {
         assertFalse(page.get("nextCursor").isNull());
-        return encode(page.get("nextCursor").asText());
+        return encode(page.get("nextCursor").asString());
     }
 
     private String encode(String value) {

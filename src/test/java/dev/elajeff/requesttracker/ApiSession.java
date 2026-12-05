@@ -31,7 +31,7 @@ class ApiSession {
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(200, response.statusCode());
         var data = json.readTree(response.body());
-        csrf = data.get("csrfToken").asText();
+        csrf = data.get("csrfToken").asString();
         return data;
     }
 

@@ -53,9 +53,9 @@ class ServiceRequestIntegrationTest extends SupportApiTest {
         assertTrue(created.body().contains("\"status\":\"NEW\""), created.body());
         assertTrue(created.body().contains("\"priority\":\"MEDIUM\""), created.body());
 
-        String id = json.readTree(created.body()).get("id").asText();
-        String username = support.session().get("user").get("username").asText();
-        assertEquals(username, json.readTree(created.body()).path("requester").asText());
+        String id = json.readTree(created.body()).get("id").asString();
+        String username = support.session().get("user").get("username").asString();
+        assertEquals(username, json.readTree(created.body()).path("requester").asString());
 
         HttpResponse<String> retrieved = support.send("GET", "/api/requests/" + id, null);
 
@@ -109,7 +109,7 @@ class ServiceRequestIntegrationTest extends SupportApiTest {
         assertEquals(201, created.statusCode());
         assertTrue(created.body().contains("\"priority\":\"HIGH\""), created.body());
 
-        String id = json.readTree(created.body()).get("id").asText();
+        String id = json.readTree(created.body()).get("id").asString();
 
         HttpResponse<String> updated = support.send("PATCH", "/api/requests/" + id + "/priority",
                 "{\"priority\":\"LOW\"}");
@@ -219,6 +219,6 @@ class ServiceRequestIntegrationTest extends SupportApiTest {
         HttpResponse<String> created = support.send("POST", "/api/requests", body);
         assertEquals(201, created.statusCode());
 
-        return json.readTree(created.body()).get("id").asText();
+        return json.readTree(created.body()).get("id").asString();
     }
 }
