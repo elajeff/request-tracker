@@ -92,15 +92,23 @@ export function RequestCard({
     staff.some((person) => person.id === assignment && !person.active)
       ? null
       : assignment;
-  async function save(
-    focus: "status" | "details" | "priority" | "assignment",
-    path: string,
-    method: string,
-    body: object,
-    fields: (updated: ServiceRequest) => Partial<ServiceRequest>,
-    message: string,
-    reset: () => void,
-  ) {
+  async function save({
+    focus,
+    path,
+    method,
+    body,
+    fields,
+    message,
+    reset,
+  }: {
+    focus: "status" | "details" | "priority" | "assignment";
+    path: string;
+    method: string;
+    body: object;
+    fields: (updated: ServiceRequest) => Partial<ServiceRequest>;
+    message: string;
+    reset: () => void;
+  }) {
     if (lock.current) return;
     lock.current = true;
     focusBack.current = focus;
@@ -218,19 +226,22 @@ export function RequestCard({
               notify("Enter both a title and a description.");
               return;
             }
-            void save(
-              "details",
-              "",
-              "PUT",
-              {
+            void save({
+              focus: "details",
+              path: "",
+              method: "PUT",
+              body: {
                 title: draft.title.trim(),
                 description: draft.description.trim(),
                 original: draft.original,
               },
-              (item) => ({ title: item.title, description: item.description }),
-              "Request details updated.",
-              () => setDraft(null),
-            );
+              fields: (item) => ({
+                title: item.title,
+                description: item.description,
+              }),
+              message: "Request details updated.",
+              reset: () => setDraft(null),
+            });
           }}
         >
           <label className="form-field">
@@ -309,15 +320,15 @@ export function RequestCard({
                   aria-label={`Save status for ${request.title}`}
                   disabled={busy}
                   onClick={() =>
-                    void save(
-                      "status",
-                      "/status",
-                      "PATCH",
-                      { status: pendingStatus },
-                      (item) => ({ status: item.status }),
-                      "Status updated.",
-                      () => setStatusChoice(null),
-                    )
+                    void save({
+                      focus: "status",
+                      path: "/status",
+                      method: "PATCH",
+                      body: { status: pendingStatus },
+                      fields: (item) => ({ status: item.status }),
+                      message: "Status updated.",
+                      reset: () => setStatusChoice(null),
+                    })
                   }
                 >
                   Save status
@@ -349,15 +360,15 @@ export function RequestCard({
                   aria-label={`Save priority for ${request.title}`}
                   disabled={busy}
                   onClick={() =>
-                    void save(
-                      "priority",
-                      "/priority",
-                      "PATCH",
-                      { priority: pendingPriority },
-                      (item) => ({ priority: item.priority }),
-                      "Priority updated.",
-                      () => setPriorityChoice(null),
-                    )
+                    void save({
+                      focus: "priority",
+                      path: "/priority",
+                      method: "PATCH",
+                      body: { priority: pendingPriority },
+                      fields: (item) => ({ priority: item.priority }),
+                      message: "Priority updated.",
+                      reset: () => setPriorityChoice(null),
+                    })
                   }
                 >
                   Save priority
@@ -369,19 +380,19 @@ export function RequestCard({
             className="assignment-form"
             onSubmit={(event) => {
               event.preventDefault();
-              void save(
-                "assignment",
-                "/assignment",
-                "PATCH",
-                pending ? { staffId: pending } : { unassign: true },
-                (item) => ({
+              void save({
+                focus: "assignment",
+                path: "/assignment",
+                method: "PATCH",
+                body: pending ? { staffId: pending } : { unassign: true },
+                fields: (item) => ({
                   assignee: item.assignee,
                   assigneeId: item.assigneeId,
                   assigneeActive: item.assigneeActive,
                 }),
-                "Assignment updated.",
-                () => setAssignment(null),
-              );
+                message: "Assignment updated.",
+                reset: () => setAssignment(null),
+              });
             }}
           >
             <label className="form-field">
