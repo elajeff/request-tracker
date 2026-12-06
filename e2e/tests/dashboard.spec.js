@@ -1,12 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { loginApi, loginUi, csrfHeaders } from './auth.js';
+import { api, loginApi, loginUi, csrfHeaders } from './auth.js';
 
 async function seed(request, title) {
   await loginApi(request);
-  const response = await request.post('/api/requests',
-    { headers: await csrfHeaders(request), data: { title, description: 'Dashboard migration' } });
-  expect(response.status()).toBe(201);
-  return response.json();
+  return api(request, 'POST', '/api/requests', { title, description: 'Dashboard migration' });
 }
 
 test('queue loading, failed refresh and delayed search preserve newer state and edit drafts', async ({ page, request }) => {
@@ -24,13 +21,8 @@ test('queue loading, failed refresh and delayed search preserve newer state and 
   await page.getByRole('button', { name: 'Retry loading requests' }).click();
   await expect(page.getByRole('button', { name: 'Retry loading requests' })).toHaveCount(0);
   await expect(card.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Unsaved title');
-  let release, finish;
-  const held = new Promise(resolve => {
-    release = resolve;
-  });
-  const finished = new Promise(resolve => {
-    finish = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const { promise: finished, resolve: finish } = Promise.withResolvers();
   await page.route('**/api/requests?*', async route => {
     if (new URL(route.request().url()).searchParams.get('q') === 'dashboard-race') {
       const response = await route.fetch();
@@ -54,13 +46,8 @@ test('a save during the first history load shows up without refreshing the histo
   const row = await seed(request, 'dashboard-history-race');
   await loginUi(page);
   const card = page.getByRole('article', { name: row.title, exact: true });
-  let release, capture;
-  const held = new Promise(resolve => {
-    release = resolve;
-  });
-  const captured = new Promise(resolve => {
-    capture = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const { promise: captured, resolve: capture } = Promise.withResolvers();
   await page.route(`**/api/requests/${row.id}/history?*`, async route => {
     const response = await route.fetch();
     capture();
@@ -82,13 +69,8 @@ test('a status save that a refresh loaded first is counted once', async ({ page,
   await loginUi(page);
   const card = page.getByRole('article', { name: row.title, exact: true });
   await card.getByRole('combobox', { name: `Status for ${row.title}` }).selectOption('IN_PROGRESS');
-  let release, capture;
-  const held = new Promise(resolve => {
-    release = resolve;
-  });
-  const captured = new Promise(resolve => {
-    capture = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const { promise: captured, resolve: capture } = Promise.withResolvers();
   await page.route(`**/api/requests/${row.id}/status`, async route => {
     const response = await route.fetch();
     capture();
@@ -113,13 +95,8 @@ test('a created request that a refresh loaded first appears once', async ({ page
   const form = page.getByRole('complementary', { name: 'Create request' });
   await form.getByRole('textbox', { name: /^Title/ }).fill('dashboard-create-refresh');
   await form.getByRole('textbox', { name: /^Description/ }).fill('Created during a refresh');
-  let release, capture;
-  const held = new Promise(resolve => {
-    release = resolve;
-  });
-  const captured = new Promise(resolve => {
-    capture = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const { promise: captured, resolve: capture } = Promise.withResolvers();
   await page.route('**/api/requests', async route => {
     if (route.request().method() !== 'POST') return route.continue();
     const response = await route.fetch();
@@ -177,16 +154,9 @@ test('late queue responses cannot restore protected content after session loss',
   await page.getByText('Manage support staff', { exact: true }).click();
   const refreshStaff = page.getByRole('button', { name: 'Refresh staff' });
   await expect(refreshStaff).toBeEnabled();
-  let release, capture, finish;
-  const held = new Promise(resolve => {
-    release = resolve;
-  });
-  const captured = new Promise(resolve => {
-    capture = resolve;
-  });
-  const finished = new Promise(resolve => {
-    finish = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const { promise: captured, resolve: capture } = Promise.withResolvers();
+  const { promise: finished, resolve: finish } = Promise.withResolvers();
   await page.route('**/api/requests?*', async route => {
     const response = await route.fetch();
     expect(response.status()).toBe(200);
@@ -279,8 +249,7 @@ test('request creation failures keep input and the created request appears once 
   await title.fill('dashboard-status created');
   await form.getByRole('textbox', { name: /^Description/ }).fill('Retained on failure');
   let calls = 0;
-  let release;
-  const held = new Promise(resolve => { release = resolve; });
+  const { promise: held, resolve: release } = Promise.withResolvers();
   await page.route('**/api/requests', async route => {
     if (route.request().method() === 'POST') {
       calls++;

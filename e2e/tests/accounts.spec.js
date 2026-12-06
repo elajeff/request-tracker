@@ -1,17 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { csrfHeaders, loginApi, loginUi, mutate } from './auth.js';
+import { csrfHeaders, loginApi, loginUi, mutate, signIn } from './auth.js';
 
 async function open(page) {
   await page.getByText('Manage accounts', { exact: true }).click();
   await expect(page.getByText(/^\d+ accounts shown/)).toBeVisible();
-}
-async function signIn(page, username, password) {
-  await page.goto('/');
-  await page.getByRole('textbox', { name: 'Username', exact: true }).fill(username);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
 }
 const accountRow = (page, username) => page.getByRole('form', { name: `Account ${username}`, exact: true });
 
