@@ -40,12 +40,12 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         assertTrue(created.headers().firstValue("Location").isEmpty());
         assertFalse(created.body().contains("password"));
         JsonNode account = json.readTree(created.body());
-        assertEquals("REQUESTER", account.get("role").asText());
+        assertEquals("REQUESTER", account.get("role").asString());
         assertTrue(account.get("enabled").asBoolean());
 
         JsonNode page = read(send("GET", "/api/accounts?q=" + name.toUpperCase(), null));
         assertEquals(1, page.get("items").size());
-        assertEquals(name, page.get("items").get(0).get("username").asText());
+        assertEquals(name, page.get("items").get(0).get("username").asString());
         assertFalse(page.toString().contains("password"));
 
         var user = login(name, password);
@@ -64,7 +64,7 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         var user = login(name, password);
         assertEquals(403, user.send("GET", "/api/staff", null).statusCode());
 
-        assertEquals("SUPPORT", read(send("PATCH", "/api/accounts/" + name + "/role", Map.of("role", "SUPPORT"))).get("role").asText());
+        assertEquals("SUPPORT", read(send("PATCH", "/api/accounts/" + name + "/role", Map.of("role", "SUPPORT"))).get("role").asString());
         assertEquals(401, user.send("GET", "/api/requests", null).statusCode());
         assertEquals(200, login(name, password).send("GET", "/api/staff", null).statusCode());
 
@@ -97,7 +97,7 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         accounts.create(name, "REQUESTER", password);
         var user = login(name, password);
 
-        assertEquals("REQUESTER", read(send("PATCH", "/api/accounts/" + name + "/role", Map.of("role", "REQUESTER"))).get("role").asText());
+        assertEquals("REQUESTER", read(send("PATCH", "/api/accounts/" + name + "/role", Map.of("role", "REQUESTER"))).get("role").asString());
         assertEquals(200, user.send("GET", "/api/requests", null).statusCode());
     }
 
@@ -124,9 +124,9 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         assertEquals(400, send("GET", "/api/accounts?limit=0", null).statusCode());
         assertEquals(400, send("GET", "/api/accounts?cursor=Bad", null).statusCode());
         JsonNode first = read(send("GET", "/api/accounts?limit=1", null));
-        JsonNode second = read(send("GET", "/api/accounts?limit=1&cursor=" + first.get("nextCursor").asText(), null));
-        assertTrue(first.get("items").get(0).get("username").asText()
-                .compareTo(second.get("items").get(0).get("username").asText()) < 0);
+        JsonNode second = read(send("GET", "/api/accounts?limit=1&cursor=" + first.get("nextCursor").asString(), null));
+        assertTrue(first.get("items").get(0).get("username").asString()
+                .compareTo(second.get("items").get(0).get("username").asString()) < 0);
     }
 
     @Test
@@ -168,9 +168,9 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         jdbc.update("UPDATE login_accounts SET password_hash = ? WHERE username = 'demo-support'", passwords.encode(password()));
         jdbc.update("UPDATE login_accounts SET enabled = false, role = 'SUPPORT' WHERE username = 'demo-requester'");
         accounts.saveDemoAccounts();
-        assertEquals(demoPassword, new ApiSession(port, json).session().get("demoPassword").asText());
-        assertEquals("REQUESTER", login("demo-requester", demoPassword).session().get("user").get("role").asText());
-        assertEquals("SUPPORT", login("demo-support", demoPassword).session().get("user").get("role").asText());
+        assertEquals(demoPassword, new ApiSession(port, json).session().get("demoPassword").asString());
+        assertEquals("REQUESTER", login("demo-requester", demoPassword).session().get("user").get("role").asString());
+        assertEquals("SUPPORT", login("demo-support", demoPassword).session().get("user").get("role").asString());
     }
 
     @Test
@@ -191,7 +191,7 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         saveDemoOwner();
         assertEquals(0, read(send("GET", "/api/accounts?q=demo-owner", null)).get("items").size());
         JsonNode demo = read(send("GET", "/api/accounts?q=demo-support", null)).get("items").get(0);
-        assertEquals("demo-support", demo.get("username").asText());
+        assertEquals("demo-support", demo.get("username").asString());
         assertTrue(demo.get("locked").asBoolean());
 
         String name = username();

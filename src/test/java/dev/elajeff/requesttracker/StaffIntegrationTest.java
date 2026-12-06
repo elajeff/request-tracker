@@ -27,12 +27,12 @@ class StaffIntegrationTest extends SupportApiTest {
     @Test
     void directorySupportsCreateRenameDeactivateReactivateWithoutMergingNames() throws Exception {
         JsonNode first = staff("  Support Person  ");
-        String id = first.get("id").asText();
-        assertEquals("Support Person", first.get("name").asText());
+        String id = first.get("id").asString();
+        assertEquals("Support Person", first.get("name").asString());
         assertTrue(first.get("active").asBoolean());
-        assertNotEquals(id, staff("Support Person").get("id").asText());
+        assertNotEquals(id, staff("Support Person").get("id").asString());
         assertEquals("Renamed Person", ok("PUT", "/api/staff/" + id,
-                Map.of("name", "Renamed Person"), 200).get("name").asText());
+                Map.of("name", "Renamed Person"), 200).get("name").asString());
         assertFalse(active(id, false).get("active").asBoolean());
         assertTrue(active(id, true).get("active").asBoolean());
         assertEquals(405, send("DELETE", "/api/staff/" + id, null).statusCode());
@@ -57,9 +57,9 @@ class StaffIntegrationTest extends SupportApiTest {
         List<String> listed = new ArrayList<>();
         JsonNode page = ok("GET", "/api/staff?limit=1&q=" + token, null, 200);
         while (true) {
-            listed.add(page.get("items").get(0).get("id").asText());
+            listed.add(page.get("items").get(0).get("id").asString());
             if (page.get("nextCursor").isNull()) break;
-            page = ok("GET", "/api/staff?limit=1&q=" + token + "&cursor=" + page.get("nextCursor").asText(), null, 200);
+            page = ok("GET", "/api/staff?limit=1&q=" + token + "&cursor=" + page.get("nextCursor").asString(), null, 200);
         }
         assertEquals(List.of(adams, adler, smithOne, smithTwo).stream().map(UUID::toString).toList(), listed);
         assertEquals(400, send("GET", "/api/staff?limit=0", null).statusCode());
@@ -68,21 +68,21 @@ class StaffIntegrationTest extends SupportApiTest {
 
     @Test
     void inactiveStaffKeepAssignmentsButCannotReceiveNewOnes() throws Exception {
-        String person = staff("Inactive staff").get("id").asText();
+        String person = staff("Inactive staff").get("id").asString();
         String assigned = request("Assigned");
         String other = request("Other");
         assign(assigned, person, 200);
         long historyBefore = historyCount(assigned);
         active(person, false);
         JsonNode retained = ok("GET", "/api/requests/" + assigned, null, 200);
-        assertEquals(person, retained.get("assigneeId").asText());
+        assertEquals(person, retained.get("assigneeId").asString());
         assertFalse(retained.get("assigneeActive").asBoolean());
         assign(assigned, person, 200);
         assertEquals(historyBefore, historyCount(assigned));
         assign(other, person, 409);
         assertTrue(ok("GET", "/api/requests/" + other, null, 200).get("assigneeId").isNull());
         assertEquals(1, historyCount(other));
-        String replacement = staff("Replacement").get("id").asText();
+        String replacement = staff("Replacement").get("id").asString();
         assign(assigned, replacement, 200);
         active(replacement, false);
         assertTrue(ok("PATCH", "/api/requests/" + assigned + "/assignment",
@@ -98,27 +98,27 @@ class StaffIntegrationTest extends SupportApiTest {
 
     @Test
     void assignmentHistoryKeepsNamesAndIdsAtTheTimeOfEachChange() throws Exception {
-        String person = staff("Original name").get("id").asText();
+        String person = staff("Original name").get("id").asString();
         String request = request("Historical snapshots");
         assign(request, person, 200);
         JsonNode original = history(request);
-        assertEquals("Original name [" + person + "]", original.get("items").get(0).get("newValue").asText());
+        assertEquals("Original name [" + person + "]", original.get("items").get(0).get("newValue").asString());
         ok("PUT", "/api/staff/" + person, Map.of("name", "Renamed staff"), 200);
-        assertEquals("Renamed staff", ok("GET", "/api/requests/" + request, null, 200).get("assignee").asText());
+        assertEquals("Renamed staff", ok("GET", "/api/requests/" + request, null, 200).get("assignee").asString());
         assertEquals(original, history(request));
-        String sameName = staff("Renamed staff").get("id").asText();
+        String sameName = staff("Renamed staff").get("id").asString();
         assign(request, sameName, 200);
         JsonNode change = history(request).get("items").get(0);
-        assertEquals("Renamed staff [" + person + "]", change.get("oldValue").asText());
-        assertEquals("Renamed staff [" + sameName + "]", change.get("newValue").asText());
+        assertEquals("Renamed staff [" + person + "]", change.get("oldValue").asString());
+        assertEquals("Renamed staff [" + sameName + "]", change.get("newValue").asString());
         assertEquals(3, historyCount(request));
     }
 
     @Test
     void staffAndUnassignedFiltersCombineWithSearchAndStablePagination() throws Exception {
         String query = UUID.randomUUID().toString();
-        String person = staff("Filter staff").get("id").asText();
-        String sameName = staff("Filter staff").get("id").asText();
+        String person = staff("Filter staff").get("id").asString();
+        String sameName = staff("Filter staff").get("id").asString();
         List<String> expected = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
             String id = request(query);
@@ -134,7 +134,7 @@ class StaffIntegrationTest extends SupportApiTest {
         String path = "/api/requests?q=" + query + "&staffId=" + person + "&limit=2";
         JsonNode first = ok("GET", path, null, 200);
         assertEquals(expected.subList(0, 2), ids(first));
-        JsonNode last = ok("GET", path + "&cursor=" + first.get("nextCursor").asText(), null, 200);
+        JsonNode last = ok("GET", path + "&cursor=" + first.get("nextCursor").asString(), null, 200);
         assertEquals(expected.subList(2, 3), ids(last));
         assertTrue(last.get("nextCursor").isNull());
         assertEquals(List.of(unassigned), ids(ok("GET", "/api/requests?q=" + query + "&unassigned=true", null, 200)));
@@ -179,7 +179,7 @@ class StaffIntegrationTest extends SupportApiTest {
         return ok("PATCH", "/api/staff/" + id + "/active", Map.of("active", active), 200);
     }
     private String request(String title) throws Exception {
-        return ok("POST", "/api/requests", Map.of("title", title, "description", "Staff workflow test"), 201).get("id").asText();
+        return ok("POST", "/api/requests", Map.of("title", title, "description", "Staff workflow test"), 201).get("id").asString();
     }
     private void assign(String id, String staffId, int status) throws Exception {
         ok("PATCH", "/api/requests/" + id + "/assignment", Map.of("staffId", staffId), status);
@@ -188,7 +188,7 @@ class StaffIntegrationTest extends SupportApiTest {
     private long historyCount(String id) { return jdbc.queryForObject("SELECT count(*) FROM request_history WHERE request_id=?::uuid", Long.class, id); }
     private List<String> ids(JsonNode page) {
         List<String> ids = new ArrayList<>();
-        page.get("items").forEach(item -> ids.add(item.get("id").asText()));
+        page.get("items").forEach(item -> ids.add(item.get("id").asString()));
         return ids;
     }
     private JsonNode ok(String method, String path, Object body, int status) throws Exception {

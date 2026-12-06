@@ -37,12 +37,12 @@ class FilteringIntegrationTest extends SupportApiTest {
         assertEquals(25, ids(first).size());
         insert(token, "IN_PROGRESS", null, null, 200);
         insert(token, "RESOLVED", null, null, 201);
-        JsonNode last = page(support, path + "&cursor=" + first.get("nextCursor").asText());
+        JsonNode last = page(support, path + "&cursor=" + first.get("nextCursor").asString());
         assertEquals(7, ids(last).size());
         var all = new ArrayList<>(ids(first)); all.addAll(ids(last));
         assertEquals(32, all.stream().distinct().count());
         assertTrue(last.get("nextCursor").isNull());
-        for (JsonNode item : first.get("items")) assertEquals("IN_PROGRESS", item.get("status").asText());
+        for (JsonNode item : first.get("items")) assertEquals("IN_PROGRESS", item.get("status").asString());
         assertEquals(33, collect(support, path).size());
     }
 
@@ -81,7 +81,7 @@ class FilteringIntegrationTest extends SupportApiTest {
             var response = support.send("GET", "/api/requests?status=" + invalid, null);
             assertEquals(400, response.statusCode());
             assertEquals(400, json.readTree(response.body()).get("status").asInt());
-            assertEquals("Invalid request status", json.readTree(response.body()).get("detail").asText());
+            assertEquals("Invalid request status", json.readTree(response.body()).get("detail").asString());
         }
         assertEquals(200, support.send("GET", "/api/requests", null).statusCode());
     }
@@ -100,10 +100,10 @@ class FilteringIntegrationTest extends SupportApiTest {
         jdbc.update("INSERT INTO support_staff(id,name) VALUES (?,?)", after, token + " zz");
         expected.add(after.toString());
         person("nonmatching arrival", true);
-        List<String> all = new ArrayList<>(ids(first)); String cursor = first.get("nextCursor").asText();
+        List<String> all = new ArrayList<>(ids(first)); String cursor = first.get("nextCursor").asString();
         while (cursor != null) {
             JsonNode next = page(support, path + "&cursor=" + cursor); all.addAll(ids(next));
-            cursor = next.get("nextCursor").isNull() ? null : next.get("nextCursor").asText();
+            cursor = next.get("nextCursor").isNull() ? null : next.get("nextCursor").asString();
         }
         assertEquals(expected, all);
         assertEquals(33, collect(support, "/api/staff?q=%25_&limit=10").size());
@@ -124,11 +124,11 @@ class FilteringIntegrationTest extends SupportApiTest {
         var response = client.send("GET", path, null); assertEquals(200, response.statusCode(), response.body()); return json.readTree(response.body());
     }
     private List<String> ids(JsonNode page) {
-        List<String> ids = new ArrayList<>(); page.get("items").forEach(x -> ids.add(x.get("id").asText())); return ids;
+        List<String> ids = new ArrayList<>(); page.get("items").forEach(x -> ids.add(x.get("id").asString())); return ids;
     }
     private List<String> collect(ApiSession client, String path) throws Exception {
         List<String> result = new ArrayList<>(); String cursor = null;
-        do { JsonNode p = page(client, path + (cursor == null ? "" : "&cursor=" + cursor)); result.addAll(ids(p)); cursor = p.get("nextCursor").isNull() ? null : p.get("nextCursor").asText(); } while (cursor != null);
+        do { JsonNode p = page(client, path + (cursor == null ? "" : "&cursor=" + cursor)); result.addAll(ids(p)); cursor = p.get("nextCursor").isNull() ? null : p.get("nextCursor").asString(); } while (cursor != null);
         return result;
     }
 }
