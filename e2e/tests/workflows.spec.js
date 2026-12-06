@@ -180,9 +180,8 @@ test('refreshing comments shows new replies and keeps a comment posted during th
   await expect(comments).toHaveText(['Initial comment']);
 
   await api(request, 'POST', path, { body: 'Posted from a different session' });
-  let release, fetched;
-  const held = new Promise(resolve => { release = resolve; });
-  const snapshot = new Promise(resolve => { fetched = resolve; });
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const { promise: snapshot, resolve: fetched } = Promise.withResolvers();
   await page.route(`**${path}?*`, async route => {
     const response = await route.fetch();
     fetched();
@@ -212,9 +211,8 @@ test('a comment whose save returns late is listed below a newer comment loaded b
     .getByRole('listitem').getByRole('paragraph');
   await expect(item.getByText('No comments yet.')).toBeVisible();
 
-  let release, saved;
-  const held = new Promise(resolve => { release = resolve; });
-  const answered = new Promise(resolve => { saved = resolve; });
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const { promise: answered, resolve: saved } = Promise.withResolvers();
   await page.route(`**${path}`, async route => {
     const response = await route.fetch();
     saved();

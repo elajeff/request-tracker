@@ -57,10 +57,7 @@ test('a save while more requests load keeps the pages already loaded', async ({ 
   await loginUi(page);
   await page.getByRole('searchbox', { name: 'Search requests' }).fill(token);
   await expect(titles(page)).toHaveCount(25);
-  let release;
-  const held = new Promise(resolve => {
-    release = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers();
   await page.route('**/api/requests?*', async route => {
     if (new URL(route.request().url()).searchParams.has('cursor')) await held;
     await route.continue();
@@ -111,13 +108,8 @@ test('staff backend search stays paginated, resets when cleared and rejects slow
   await expect(directory(page)).toHaveCount(35);
   await page.getByRole('searchbox', { name: 'Search staff' }).fill('');
   await expect(directory(page)).toHaveCount(25);
-  let release, finish;
-  const held = new Promise(resolve => {
-    release = resolve;
-  });
-  const finished = new Promise(resolve => {
-    finish = resolve;
-  });
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  const { promise: finished, resolve: finish } = Promise.withResolvers();
   await page.route('**/api/staff?*', async route => {
     if (new URL(route.request().url()).searchParams.get('q') === token) {
       const response = await route.fetch();

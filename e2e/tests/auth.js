@@ -15,12 +15,16 @@ export async function loginApi(request, role = 'SUPPORT') {
   expect(response.status(), 'Fixture login must succeed').toBe(204);
 }
 
-export async function loginUi(page, role = 'SUPPORT') {
+export async function signIn(page, username, password) {
   await page.goto('/');
-  await page.getByRole('textbox', { name: 'Username', exact: true }).fill(`e2e-${role.toLowerCase()}`);
-  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_PASSWORD);
+  await page.getByRole('textbox', { name: 'Username', exact: true }).fill(username);
+  await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+}
+
+export async function loginUi(page, role = 'SUPPORT') {
+  await signIn(page, `e2e-${role.toLowerCase()}`, process.env.E2E_PASSWORD);
   await expect(page.locator('.signed-in')).toHaveText(`Signed in as e2e-${role.toLowerCase()} ${role === 'SUPPORT' ? 'Support' : 'Requester'}`);
 }
 
