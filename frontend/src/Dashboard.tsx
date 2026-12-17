@@ -32,11 +32,17 @@ export function Dashboard({
   const [query, setQuery] = useState("");
   const [staffFilter, setStaffFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [urgencyFilter, setUrgencyFilter] = useState("");
   const [directory, setDirectory] = useState<SupportStaff[]>([]);
   const [notice, setNotice] = useState("");
   const queue = useRequestQueue(
     api,
-    { query, staff: staffFilter, status: statusFilter },
+    {
+      query,
+      staff: staffFilter,
+      status: statusFilter,
+      urgency: urgencyFilter,
+    },
     onConnection,
   );
   // Directory records are fresher; assignees fill in people not loaded yet.
@@ -49,7 +55,9 @@ export function Dashboard({
       setDirectory((previous) => uniqueById([...previous, ...people])),
     [],
   );
-  const filtered = Boolean(query || staffFilter || statusFilter);
+  const filtered = Boolean(
+    query || staffFilter || statusFilter || urgencyFilter,
+  );
   const message = queue.error || notice;
   return (
     <main className="page">
@@ -162,6 +170,20 @@ export function Dashboard({
                       {staffLabel(person, knownStaff)}
                     </option>
                   ))}
+                </select>
+              </label>
+            )}
+            {support && (
+              <label className="control-field">
+                <span>Urgency</span>
+                <select
+                  className="control-select"
+                  aria-label="Filter by urgency"
+                  value={urgencyFilter}
+                  onChange={(event) => setUrgencyFilter(event.target.value)}
+                >
+                  <option value="">All requests</option>
+                  <option value="urgent">Urgent only</option>
                 </select>
               </label>
             )}

@@ -178,6 +178,9 @@ export function RequestCard({
           </span>
         </div>
         <div className="request-badges">
+          {request.urgent && (
+            <span className="pill urgency-urgent">Urgent</span>
+          )}
           <span
             className={`pill status-${request.status.toLowerCase().replace("_", "-")}`}
           >
@@ -196,6 +199,17 @@ export function RequestCard({
             dateStyle: "medium",
           })}
         </span>
+        {request.status === "NEW" &&
+          !request.firstResponseAt &&
+          request.respondBy && (
+            <span>
+              Respond by{" "}
+              {new Date(request.respondBy).toLocaleString(undefined, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </span>
+          )}
         {support && request.requester && (
           <span>Requested by {request.requester}</span>
         )}
@@ -325,7 +339,10 @@ export function RequestCard({
                       path: "/status",
                       method: "PATCH",
                       body: { status: pendingStatus },
-                      fields: (item) => ({ status: item.status }),
+                      fields: (item) => ({
+                        status: item.status,
+                        urgent: item.urgent,
+                      }),
                       message: "Status updated.",
                       reset: () => setStatusChoice(null),
                     })
@@ -365,7 +382,11 @@ export function RequestCard({
                       path: "/priority",
                       method: "PATCH",
                       body: { priority: pendingPriority },
-                      fields: (item) => ({ priority: item.priority }),
+                      fields: (item) => ({
+                        priority: item.priority,
+                        respondBy: item.respondBy,
+                        urgent: item.urgent,
+                      }),
                       message: "Priority updated.",
                       reset: () => setPriorityChoice(null),
                     })
@@ -433,7 +454,18 @@ export function RequestCard({
         </>
       )}
       <History request={request} api={api} />
-      <Comments request={request} api={api} />
+      <Comments
+        request={request}
+        api={api}
+        onPosted={(comment) => {
+          // A support comment is a first response, which also clears urgent.
+          if (support)
+            onUpdated(request, {
+              firstResponseAt: comment.createdAt,
+              urgent: false,
+            });
+        }}
+      />
     </article>
   );
 }

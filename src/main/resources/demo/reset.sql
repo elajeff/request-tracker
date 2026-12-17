@@ -54,13 +54,13 @@ INSERT INTO sample_requests (n, title, description, status, priority, owner, ass
         'IN_PROGRESS', 'HIGH', 'demo-requester', 'Priya Raman', now() - interval '6 days'),
     (6, 'Second monitor for my desk',
         'Could I get a second monitor? I work with large spreadsheets most of the day. Desk 3.14.',
-        'NEW', 'LOW', 'demo-requester', NULL, now() - interval '4 days'),
+        'NEW', 'MEDIUM', 'demo-requester', NULL, now() - interval '4 days'),
     (7, 'Outlook keeps asking for my password',
         'Outlook asks for my password every few minutes. Typing it in works, but the prompt comes back.',
         'IN_PROGRESS', 'MEDIUM', 'tom.becker', 'Sam Ortiz', now() - interval '3 days'),
     (8, 'Office too cold in the mornings',
         'The open-plan area on the 3rd floor is about 17 degrees until 11. Can the heating start earlier?',
-        'NEW', 'MEDIUM', 'demo-requester', NULL, now() - interval '2 days'),
+        'NEW', 'HIGH', 'demo-requester', NULL, now() - interval '2 days'),
     (9, 'Office chair keeps sinking',
         'The gas lift on my chair is broken. It sinks to the lowest setting within a few minutes. Desk 3.14.',
         'NEW', 'MEDIUM', 'demo-requester', NULL, now() - interval '20 hours'),
@@ -78,7 +78,7 @@ FROM sample_requests r
 -- and requests start at MEDIUM because only support sets priority.
 INSERT INTO request_history (request_id, field, old_value, new_value, actor_account_id, actor_username, changed_at)
 SELECT r.id, h.field, h.old_value, coalesce(s.name || ' [' || s.id || ']', h.new_value, r.title),
-    a.id, a.username, r.created_at + h.after::interval
+    a.id, h.actor, r.created_at + h.after::interval
 FROM (VALUES
     (1, 'CREATED', NULL, NULL, 'demo-requester', '0'),
     (1, 'ASSIGNEE', NULL, 'Sam Ortiz', 'demo-support', '40 minutes'),
@@ -104,10 +104,13 @@ FROM (VALUES
     (5, 'STATUS', 'NEW', 'IN_PROGRESS', 'demo-support', '30 minutes'),
     (6, 'CREATED', NULL, NULL, 'demo-requester', '0'),
     (6, 'PRIORITY', 'MEDIUM', 'LOW', 'demo-support', '3 hours'),
+    (6, 'PRIORITY', 'LOW', 'MEDIUM', 'system', '3 days 3 hours'),
     (7, 'CREATED', NULL, NULL, 'tom.becker', '0'),
     (7, 'ASSIGNEE', NULL, 'Sam Ortiz', 'demo-support', '1 hour'),
     (7, 'STATUS', 'NEW', 'IN_PROGRESS', 'demo-support', '1 hour 2 minutes'),
     (8, 'CREATED', NULL, NULL, 'demo-requester', '0'),
+    (8, 'PRIORITY', 'MEDIUM', 'HIGH', 'system', '1 day'),
+    (8, 'URGENT', 'No', 'Yes', 'system', '1 day 6 hours'),
     (9, 'CREATED', NULL, NULL, 'demo-requester', '0'),
     (10, 'CREATED', NULL, NULL, 'demo-requester', '0'),
     (10, 'PRIORITY', 'MEDIUM', 'HIGH', 'demo-support', '20 minutes'),
@@ -140,3 +143,9 @@ UPDATE service_requests r SET first_response_at = LEAST(
         WHERE h.request_id = r.id AND h.field = 'STATUS' AND h.old_value = 'NEW'),
     (SELECT min(c.created_at) FROM request_comments c JOIN login_accounts a ON a.id = c.author_account_id
         WHERE c.request_id = r.id AND a.role = 'SUPPORT'));
+
+-- The inserts started every respond-by window now. Move each back to the last priority change, or to creation.
+UPDATE service_requests r SET
+    respond_by = r.respond_by - (now() - coalesce((SELECT max(h.changed_at) FROM request_history h
+        WHERE h.request_id = r.id AND h.field = 'PRIORITY'), r.created_at)),
+    urgent = EXISTS (SELECT 1 FROM request_history h WHERE h.request_id = r.id AND h.field = 'URGENT');

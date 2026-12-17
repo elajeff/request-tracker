@@ -298,3 +298,128 @@ test('assignment filters retain known staff beyond the first directory page', as
   await page.getByRole('combobox', { name: 'Filter by assigned staff' }).selectOption(person.id);
   await expect(card).toHaveCount(0);
 });
+
+// The backend only marks a request urgent hours after it was created, so the tests add these rows to the
+// top of the real queue pages, where the server would list them.
+async function listFirst(page, rows) {
+  await page.route('**/api/requests?*', async route => {
+    if (new URL(route.request().url()).searchParams.has('urgent')) return route.continue();
+    const response = await route.fetch();
+    const queue = await response.json();
+    const others = queue.items.filter(item => !rows.some(row => row.id === item.id));
+    await route.fulfill({ response, json: { ...queue, items: [...rows, ...others] } });
+  });
+}
+
+test('a waiting request shows its respond-by time and urgency until support answers', async ({ page, request }) => {
+  await loginApi(request, 'REQUESTER');
+  const token = 'dashboard-respond-by';
+  const rows = [];
+  for (const name of ['comment', 'priority', 'status', 'no response times']) {
+    rows.push(await api(request, 'POST', '/api/requests', { title: `${token} ${name}`, description: 'Waiting' }));
+  }
+  const [commented, raised, started, older] = rows.map(row => page.getByRole('article', { name: row.title, exact: true }));
+  const urgent = card => card.getByText('Urgent', { exact: true });
+  const respondBy = card => card.getByText(/^Respond by /);
+  const comment = async body => {
+    await commented.getByRole('textbox', { name: 'New comment' }).fill(body);
+    await commented.getByRole('button', { name: 'Add comment' }).click();
+    await expect(commented.getByRole('listitem').filter({ hasText: body })).toBeVisible();
+  };
+  // The last one is how a backend from before response times sends a request, which happens during a rollout.
+  await listFirst(page, [...rows.slice(0, 3).map(row => ({ ...row, urgent: true })),
+    { ...rows[3], respondBy: undefined, firstResponseAt: undefined, urgent: undefined }]);
+
+  await loginUi(page, 'REQUESTER');
+  await expect(page.getByRole('combobox', { name: 'Filter by urgency' })).toHaveCount(0);
+  await commented.getByText('Comments', { exact: true }).click();
+  await comment('Any news?');
+  await expect(urgent(commented)).toBeVisible();
+  await expect(respondBy(commented)).toBeVisible();
+  await expect(older).toBeVisible();
+  await expect(respondBy(older)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+
+  await loginUi(page);
+  await commented.getByText('Comments', { exact: true }).click();
+  await comment('Looking into it');
+  await expect(urgent(commented)).toHaveCount(0);
+  await expect(respondBy(commented)).toHaveCount(0);
+
+  const before = await respondBy(raised).textContent();
+  await raised.getByRole('combobox', { name: /^Priority for / }).selectOption('HIGH');
+  await raised.getByRole('button', { name: /^Save priority for / }).click();
+  await expect(urgent(raised)).toHaveCount(0);
+  await expect(respondBy(raised)).not.toHaveText(before);
+
+  await started.getByRole('combobox', { name: /^Status for / }).selectOption('IN_PROGRESS');
+  await started.getByRole('button', { name: /^Save status for / }).click();
+  await expect(urgent(started)).toHaveCount(0);
+  await expect(respondBy(started)).toHaveCount(0);
+});
+
+async function create(page, title) {
+  const form = page.getByRole('complementary', { name: 'Create request' });
+  await form.getByRole('textbox', { name: /^Title/ }).fill(title);
+  await form.getByRole('textbox', { name: /^Description/ }).fill('Just created');
+  await form.getByRole('button', { name: 'Create request', exact: true }).click();
+  await expect(page.locator('#notice')).toContainText('Request created');
+  await expect(form.getByRole('textbox', { name: /^Title/ })).toHaveValue('');
+}
+
+test('a new request goes below urgent ones, and support can list only urgent ones', async ({ page, request }) => {
+  const token = 'dashboard-urgent-order';
+  const row = await seed(request, `${token} waiting`);
+  await listFirst(page, [{ ...row, urgent: true }]);
+  await loginUi(page);
+  const titles = page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
+  await expect(titles.first()).toHaveText(row.title);
+  await create(page, `${token} second`);
+  await expect(titles.nth(0)).toHaveText(row.title);
+  await expect(titles.nth(1)).toHaveText(`${token} second`);
+
+  // No request in this stack is old enough to be urgent, so the server's urgent list is empty.
+  await page.getByRole('combobox', { name: 'Filter by urgency' }).selectOption({ label: 'Urgent only' });
+  await expect(page.getByText('0 matching requests loaded')).toBeVisible();
+  await create(page, `${token} third`);
+  await expect(page.getByText('0 matching requests loaded')).toBeVisible();
+  await expect(page.getByRole('article', { name: `${token} third` })).toHaveCount(0);
+});
+
+test('a new request is not placed above urgent ones still to load, and a new filter holds Load more', async ({ page, request }) => {
+  const token = 'dashboard-urgent-pages';
+  const urgent = { ...await seed(request, `${token} urgent`), urgent: true };
+  const waiting = await seed(request, `${token} waiting`);
+  let loaded = { items: [urgent], nextCursor: null };
+  await page.route('**/api/requests?*', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), ...loaded } });
+  });
+  await loginUi(page);
+  const titles = page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
+  const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
+  await expect(titles).toHaveText([urgent.title]);
+  await create(page, `${token} first`);
+  await expect(titles).toHaveText([urgent.title, `${token} first`]);
+
+  // More to load after a page of urgent requests only, so there can be urgent ones still to come.
+  loaded = { items: [urgent], nextCursor: 'more' };
+  await refresh.click();
+  await expect(titles).toHaveText([urgent.title]);
+  await create(page, `${token} second`);
+  await expect(titles).toHaveText([urgent.title]);
+
+  loaded = { items: [urgent, waiting], nextCursor: 'more' };
+  await refresh.click();
+  await expect(titles).toHaveText([urgent.title, waiting.title]);
+  await create(page, `${token} third`);
+  await expect(titles).toHaveText([urgent.title, `${token} third`, waiting.title]);
+
+  // With the clock paused the urgent list is never asked for, so the cursor is still the other list's.
+  const more = page.getByRole('button', { name: 'Load more requests' });
+  await expect(more).toBeEnabled();
+  await page.clock.install();
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.getByRole('combobox', { name: 'Filter by urgency' }).selectOption('urgent');
+  await expect(more).toBeDisabled();
+});
