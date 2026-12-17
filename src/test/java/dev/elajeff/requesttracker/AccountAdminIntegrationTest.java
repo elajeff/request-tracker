@@ -210,6 +210,7 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         assertEquals(List.of("demo-owner", "demo-requester", "demo-support", "maria.santos", "tom.becker"),
                 jdbc.queryForList("SELECT username FROM login_accounts ORDER BY username", String.class));
         assertEquals(10, jdbc.queryForObject("SELECT count(*) FROM service_requests", Integer.class));
+        assertEquals(6, jdbc.queryForObject("SELECT count(first_response_at) FROM service_requests", Integer.class));
 
         String name = username();
         accounts.create(name, "REQUESTER", password());

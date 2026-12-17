@@ -10,6 +10,8 @@ public record ServiceRequest(
         ServiceRequestStatus status,
         ServiceRequestPriority priority,
         Instant createdAt,
+        Instant respondBy,
+        Instant firstResponseAt,
         String assignee,
         UUID assigneeId,
         Boolean assigneeActive,
