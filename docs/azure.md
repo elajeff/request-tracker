@@ -34,7 +34,10 @@ az postgres flexible-server create --resource-group request-tracker --name $serv
     --tier Burstable --sku-name Standard_B1ms --storage-size 32 --storage-auto-grow Disabled --version 17 `
     --admin-user rtadmin --admin-password $dbPassword --public-access 0.0.0.0 --yes
 az postgres flexible-server db create --resource-group request-tracker --server-name $server --name request_tracker
+az postgres flexible-server parameter set --resource-group request-tracker --server-name $server --name azure.extensions --value pg_trgm
 ```
+
+The search index needs the `pg_trgm` extension, and Azure only lets a database create it once it's listed in `azure.extensions`, which the `parameter set` line does. On a server set up without it, run that line before [updating the image](#updating-and-your-own-builds).
 
 Then the app. It runs at most one replica and none when idle, and `--logs-destination none` means the environment doesn't store logs.
 
