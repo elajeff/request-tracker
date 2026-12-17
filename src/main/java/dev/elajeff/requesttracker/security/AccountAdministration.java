@@ -22,6 +22,8 @@ import dev.elajeff.requesttracker.requests.ServiceRequestRepository;
 // Shared by the admin API and the command line, so both apply the same rules. Also sets up the demo accounts at startup.
 @Service
 public class AccountAdministration {
+    // The request history names the escalation job this way, so no account may take it.
+    public static final String SYSTEM_USERNAME = "system";
     // Public on purpose: the sign-in page offers these accounts and their password to every visitor.
     private static final Map<String, AccountRole> DEMO_ACCOUNTS =
             Map.of("demo-requester", AccountRole.REQUESTER, "demo-support", AccountRole.SUPPORT);
@@ -71,6 +73,9 @@ public class AccountAdministration {
     @Transactional
     public Account create(String username, String role, String password) {
         validateUsername(username);
+        if (username.equals(SYSTEM_USERNAME)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The username system is reserved");
+        }
         AccountRole accountRole = parseRole(role);
         validatePassword(password);
         return accounts.insert(UUID.randomUUID(), username, passwords.encode(password), accountRole).orElseThrow(() ->

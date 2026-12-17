@@ -79,7 +79,7 @@ So the bursts come from heavy Docker work slowing the shared Docker Desktop disk
 - Earlier runs saw a few request timeouts right after new pods started. A later load test found the backend's 0.5-core CPU limit throttled the JVM for most of its startup, and the first logins took about 1.6 s. With a 2-core limit, startup went from 12.7 s to 3 s and those logins took 0.86 s. The limit is now 2 cores. In the 1 November rollout, startup was under 4.3 s and no request was logged as slow. The exact 3-second timeouts have not been reproduced.
 - Building images or creating kind clusters on the same machine can stall the database's disk writes for a few seconds, which slows every request at once (see the timeout bursts above). A stall during an analysis could fail the mean response time check, so avoid heavy Docker work while a rollout is being measured.
 - The Prometheus thresholds are exercise gates, looser than the [service-level objectives](slos.md).
-- The canary backend runs Flyway migrations against the shared database when it starts, before any analysis. A failed or aborted canary does not undo a migration.
+- The canary backend runs Flyway migrations against the shared database when it starts, before any analysis. A failed or aborted canary does not undo a migration. It also raises overdue requests from the moment it starts, and those changes stay too.
 - Sign-in requests are excluded from the analysis, and the traffic workers sign in only once, so a canary that breaks sign-in would not be caught.
 - Prometheus keeps two hours of data. If you want to keep results, save them elsewhere.
 - Pre-login backends must never be used as a canary or rollback target; see [authentication](authentication.md#upgrading-from-the-pre-login-version).

@@ -9,17 +9,28 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import javax.sql.DataSource;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.config.FixedDelayTask;
+import org.springframework.scheduling.config.ScheduledTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
+import dev.elajeff.requesttracker.requests.RequestEscalation;
 import dev.elajeff.requesttracker.security.AccountAdministration;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,6 +44,9 @@ class AuthenticationIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JsonMapper json;
     @Autowired private DataSource dataSource;
+    @Autowired private RequestEscalation escalation;
+    @Autowired private TransactionTemplate transactions;
+    @Autowired private MeterRegistry meters;
 
     @Test
     void loginRotatesSessionAndLogoutRequiresCsrfAndInvalidatesIt() throws Exception {
@@ -288,6 +302,7 @@ class AuthenticationIntegrationTest {
             assertNull(after.getFirst().remove("owner_id"));
             assertNotNull(after.getFirst().remove("respond_by"));
             assertNull(after.getFirst().remove("first_response_at"));
+            assertEquals(false, after.getFirst().remove("urgent"));
             assertEquals(before, after);
             assertEquals(history, jdbc.queryForList("SELECT id,request_id,field,old_value,new_value,changed_at FROM " + schema + ".request_history"));
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + schema + ".request_history WHERE actor_account_id IS NOT NULL OR actor_username IS NOT NULL", Integer.class));
@@ -322,6 +337,119 @@ class AuthenticationIntegrationTest {
         String silent = "/api/requests/" + create(requester, "Started without a comment");
         var moved = json.readTree(support.send("PATCH", silent + "/status", "{\"status\":\"IN_PROGRESS\"}").body());
         assertFalse(moved.get("firstResponseAt").isNull());
+    }
+
+    @Test
+    void overdueRequestsClimbOnePriorityPerWindowThenTurnUrgentOnce() throws Exception {
+        var support = account("SUPPORT");
+        String id = create(support, "Nobody answers");
+        String path = "/api/requests/" + id;
+        assertEquals(200, support.send("PATCH", path + "/priority", "{\"priority\":\"LOW\"}").statusCode());
+
+        expire(id);
+        escalation.escalateOverdue();
+        escalation.escalateOverdue();
+        assertEquals("MEDIUM", read(support, path).get("priority").asString());
+        expire(id);
+        escalation.escalateOverdue();
+        assertFalse(read(support, path).get("urgent").asBoolean());
+
+        expire(id);
+        String overdueSince = read(support, path).get("respondBy").asString();
+        escalation.escalateOverdue();
+        escalation.escalateOverdue();
+        var urgent = read(support, path);
+        assertTrue(urgent.get("urgent").asBoolean());
+        assertEquals("HIGH", urgent.get("priority").asString());
+        assertEquals(overdueSince, urgent.get("respondBy").asString());
+        assertEquals(List.of("URGENT No Yes system", "PRIORITY MEDIUM HIGH system", "PRIORITY LOW MEDIUM system"),
+                jdbc.queryForList("SELECT concat_ws(' ', field, old_value, new_value, actor_username) FROM request_history "
+                        + "WHERE request_id = ?::uuid AND actor_account_id IS NULL ORDER BY id DESC", String.class, id));
+    }
+
+    @Test
+    void onlyNewRequestsWithoutASupportResponseEscalate() throws Exception {
+        var requester = account("REQUESTER");
+        var support = account("SUPPORT");
+        String answered = create(requester, "Answered");
+        assertEquals(201, support.send("POST", "/api/requests/" + answered + "/comments", "{\"body\":\"On it\"}").statusCode());
+        String started = create(requester, "Started by a backend that records no response");
+        jdbc.update("UPDATE service_requests SET status = 'IN_PROGRESS' WHERE id = ?::uuid", started);
+        String waiting = create(requester, "Only the requester commented");
+        assertEquals(201, requester.send("POST", "/api/requests/" + waiting + "/comments", "{\"body\":\"Any news?\"}").statusCode());
+        String inTime = create(requester, "Still in time");
+        List.of(answered, started, waiting).forEach(this::expire);
+
+        escalation.escalateOverdue();
+
+        for (var expected : Map.of(answered, "MEDIUM", started, "MEDIUM", waiting, "HIGH", inTime, "MEDIUM").entrySet()) {
+            assertEquals(expected.getValue(), read(support, "/api/requests/" + expected.getKey()).get("priority").asString());
+        }
+    }
+
+    @Test
+    void responsesStatusAndPriorityChangesClearUrgent() throws Exception {
+        var requester = account("REQUESTER");
+        var support = account("SUPPORT");
+        String supportName = support.session().get("user").get("username").asString();
+        List<String> ids = new ArrayList<>();
+        for (String title : List.of("Picked up", "Reprioritised", "Answered")) {
+            String id = create(requester, title);
+            jdbc.update("UPDATE service_requests SET priority = 'HIGH' WHERE id = ?::uuid", id);
+            expire(id);
+            ids.add(id);
+        }
+        escalation.escalateOverdue();
+        assertEquals(200, support.send("PUT", "/api/requests/" + ids.get(2),
+                "{\"title\":\"Answered later\",\"description\":\"Details\"}").statusCode());
+        assertEquals(201, requester.send("POST", "/api/requests/" + ids.get(2) + "/comments", "{\"body\":\"Any news?\"}").statusCode());
+        for (String id : ids) {
+            assertTrue(read(support, "/api/requests/" + id).get("urgent").asBoolean());
+        }
+        assertUrgentGaugeMatchesTheDatabase();
+
+        // The statements a backend from before this column runs.
+        jdbc.update("UPDATE service_requests SET status = 'IN_PROGRESS' WHERE id = ?::uuid", ids.get(0));
+        jdbc.update("UPDATE service_requests SET priority = 'MEDIUM' WHERE id = ?::uuid", ids.get(1));
+        jdbc.update("INSERT INTO request_comments (request_id, author_account_id, author_username, body) "
+                + "SELECT ?::uuid, id, username, 'On it' FROM login_accounts WHERE username = ?", ids.get(2), supportName);
+        escalation.escalateOverdue();
+
+        for (String id : ids) {
+            assertFalse(read(support, "/api/requests/" + id).get("urgent").asBoolean());
+        }
+        assertUrgentGaugeMatchesTheDatabase();
+    }
+
+    @Test
+    void escalationSkipsARequestLockedByAnotherTransaction() throws Exception {
+        var support = account("SUPPORT");
+        String id = create(support, "Being changed");
+        // Falls due only after the lock is taken, so a scheduled run can't raise it first.
+        jdbc.update("UPDATE service_requests SET respond_by = now() + interval '1 second' WHERE id = ?::uuid", id);
+
+        transactions.executeWithoutResult(status -> {
+            jdbc.queryForList("SELECT id FROM service_requests WHERE id = ?::uuid FOR UPDATE", id);
+            jdbc.execute("SELECT pg_sleep(1.1)");
+            assertDoesNotThrow(() -> CompletableFuture.runAsync(escalation::escalateOverdue).get(10, TimeUnit.SECONDS));
+            assertEquals("MEDIUM", jdbc.queryForObject("SELECT priority FROM service_requests WHERE id = ?::uuid", String.class, id));
+        });
+    }
+
+    @Test
+    void accountCommandsStartWithoutTheEscalationJob() {
+        try (var command = new SpringApplicationBuilder(RequestTrackerApplication.class).web(WebApplicationType.NONE).run()) {
+            assertEquals(0, command.getBeanNamesForType(RequestEscalation.class).length);
+        }
+    }
+
+    @Test
+    void escalationRunsAtStartupAndThenEveryMinute(@Autowired ScheduledTaskHolder scheduled) {
+        var job = scheduled.getScheduledTasks().stream().map(ScheduledTask::getTask)
+                .filter(task -> task.toString().endsWith("RequestEscalation.escalateOverdue")).findFirst().orElseThrow();
+        var repeating = assertInstanceOf(FixedDelayTask.class, job);
+        assertEquals(Duration.ZERO, repeating.getInitialDelayDuration());
+        assertEquals(Duration.ofMinutes(1), repeating.getIntervalDuration());
     }
 
     @Test
@@ -389,6 +517,21 @@ class AuthenticationIntegrationTest {
         var response = client.send("POST", "/api/requests", json.writeValueAsString(Map.of("title", title, "description", "Details")));
         assertEquals(201, response.statusCode(), response.body());
         return json.readTree(response.body()).get("id").asString();
+    }
+
+    private JsonNode read(ApiSession client, String path) throws Exception {
+        var response = client.send("GET", path, null);
+        assertEquals(200, response.statusCode(), response.body());
+        return json.readTree(response.body());
+    }
+
+    private void expire(String id) {
+        jdbc.update("UPDATE service_requests SET respond_by = now() - interval '1 minute' WHERE id = ?::uuid", id);
+    }
+
+    private void assertUrgentGaugeMatchesTheDatabase() {
+        assertEquals(jdbc.queryForObject("SELECT count(*) FROM service_requests WHERE urgent", Double.class),
+                meters.get("service.requests.urgent").gauge().value());
     }
 
     private String username() { return "user-" + UUID.randomUUID(); }

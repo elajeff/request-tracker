@@ -2,6 +2,8 @@
 
 An optional Docker Compose overlay adds Prometheus and Grafana. Prometheus scrapes the backend's `/actuator/prometheus` every 15 seconds. Grafana comes with a Request Tracker dashboard showing scrape availability, HTTP traffic, 5xx rate, mean response time, JVM memory and threads, CPU and database connections. Actuator traffic is left out of the HTTP panels. Latency is a mean, not a percentile, and rates need at least two scrapes and some traffic.
 
+The backend also publishes `service_requests_urgent`, the number of requests currently marked urgent, refreshed once a minute. Every replica reports the total for the whole database, so combine replicas with `max`, not `sum`.
+
 ## Start it
 
 Create a Grafana admin password file once. It is git-ignored (`.env.*`). Do not run this again over an existing file.

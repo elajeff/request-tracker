@@ -25,5 +25,6 @@ class PrometheusEndpointIntegrationTest extends SupportApiTest {
         assertEquals(200, metrics.statusCode());
         assertTrue(metrics.body().contains("http_server_requests_seconds_count"));
         assertTrue(metrics.body().contains("jvm_memory_used_bytes"));
+        assertTrue(metrics.body().contains("service_requests_urgent"));
     }
 }

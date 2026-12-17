@@ -12,6 +12,7 @@ public record ServiceRequest(
         Instant createdAt,
         Instant respondBy,
         Instant firstResponseAt,
+        boolean urgent,
         String assignee,
         UUID assigneeId,
         Boolean assigneeActive,

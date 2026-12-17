@@ -4,6 +4,9 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,6 +111,7 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         assertEquals(409, send("POST", "/api/accounts", Map.of("username", name, "role", "REQUESTER", "password", password())).statusCode());
         for (Object body : List.of(
                 Map.of("username", "Bad Name", "role", "REQUESTER", "password", password()),
+                Map.of("username", "system", "role", "REQUESTER", "password", password()),
                 Map.of("username", username(), "role", "ADMIN", "password", password()),
                 Map.of("username", username(), "role", "REQUESTER", "password", "short"),
                 Map.of("username", username(), "role", "REQUESTER", "password", "é".repeat(37)),
@@ -216,6 +220,33 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         accounts.create(name, "REQUESTER", password());
         support.session();
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM login_accounts WHERE username = ?", Integer.class, name));
+    }
+
+    @Test
+    void demoResetWaitsForARequestChangeAndDeletesItsHistoryToo() throws Exception {
+        saveDemoOwner();
+        String id = json.readTree(send("POST", "/api/requests", Map.of("title", "Changing", "description", "Old")).body())
+                .get("id").asString();
+        jdbc.update("UPDATE demo_reset SET last_reset_at = now() - interval '61 minutes'");
+
+        var pageLoad = transactions.execute(status -> {
+            // What the escalation job does while it holds a request.
+            jdbc.update("UPDATE service_requests SET urgent = TRUE WHERE id = ?::uuid", id);
+            jdbc.update("INSERT INTO request_history (request_id, field, new_value) VALUES (?::uuid, 'URGENT', 'Yes')", id);
+            var reset = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return support.send("GET", "/api/session", null);
+                } catch (Exception error) {
+                    throw new CompletionException(error);
+                }
+            });
+            while (!reset.isDone() && jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) == 0) {
+                Thread.onSpinWait();
+            }
+            return reset;
+        });
+
+        assertEquals(200, pageLoad.get(10, TimeUnit.SECONDS).statusCode());
     }
 
     private void saveDemoOwner() {

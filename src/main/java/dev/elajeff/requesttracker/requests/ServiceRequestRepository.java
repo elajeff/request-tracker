@@ -19,7 +19,8 @@ public class ServiceRequestRepository {
                 ServiceRequestStatus.valueOf(row.getString("status")),
                 ServiceRequestPriority.valueOf(row.getString("priority")),
                 row.getTimestamp("created_at").toInstant(), row.getTimestamp("respond_by").toInstant(),
-                firstResponseAt == null ? null : firstResponseAt.toInstant(), row.getString("assignee"),
+                firstResponseAt == null ? null : firstResponseAt.toInstant(), row.getBoolean("urgent"),
+                row.getString("assignee"),
                 row.getObject("assignee_id", UUID.class), row.getObject("assignee_active", Boolean.class),
                 row.getString("requester"));
     };
@@ -34,7 +35,7 @@ public class ServiceRequestRepository {
 
     private static final String SELECT_REQUEST = """
             SELECT r.id, r.title, r.description, r.status, r.priority, r.created_at, r.respond_by, r.first_response_at,
-                r.assignee_id, s.name AS assignee, s.active AS assignee_active,
+                r.urgent, r.assignee_id, s.name AS assignee, s.active AS assignee_active,
                 a.username AS requester
             FROM service_requests r LEFT JOIN support_staff s ON s.id = r.assignee_id
                 LEFT JOIN login_accounts a ON a.id = r.owner_id
@@ -71,6 +72,25 @@ public class ServiceRequestRepository {
     /** Sets the first response time once; later calls change nothing. */
     public void recordFirstResponse(UUID id) {
         jdbc.update("UPDATE service_requests SET first_response_at = now() WHERE id = ? AND first_response_at IS NULL", id);
+    }
+
+    /**
+     * Requests past their respond-by time without a first response, locked until commit. Status is checked too
+     * because backends from before V10 don't set first_response_at.
+     */
+    public List<ServiceRequest> findOverdueForUpdate() {
+        return jdbc.query(SELECT_REQUEST + """
+                WHERE r.status = 'NEW' AND r.first_response_at IS NULL AND r.respond_by < now() AND NOT r.urgent
+                FOR UPDATE OF r SKIP LOCKED
+                """, ROW_MAPPER);
+    }
+
+    public void markUrgent(UUID id) {
+        jdbc.update("UPDATE service_requests SET urgent = TRUE WHERE id = ?", id);
+    }
+
+    public int countUrgent() {
+        return jdbc.queryForObject("SELECT count(*) FROM service_requests WHERE urgent", Integer.class);
     }
 
     public void updateAssignment(UUID id, UUID staffId) {

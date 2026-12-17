@@ -14,7 +14,7 @@ The screenshot uses made-up example data.
 
 Click **Try as requester** or **Try as support** on the sign-in page.
 
-Everyone shares the same data. If the last reset was over an hour ago when someone opens the page or the app starts, the app puts the data back to a small sample set. Nothing runs on a timer, so an idle demo isn't touched until then. The demo runs on free plans and shuts down when idle, so the first page load after a quiet spell can take some seconds.
+Everyone shares the same data. If the last reset was over an hour ago when someone opens the page or the app starts, the app puts the data back to a small sample set. The reset doesn't run on a timer, so an idle demo isn't reset until then. The demo runs on free plans and shuts down when idle, so the first page load after a quiet spell can take some seconds.
 
 ## What it does
 
