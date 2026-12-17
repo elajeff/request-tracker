@@ -69,9 +69,12 @@ class PaginationIntegrationTest extends SupportApiTest {
         JsonNode initial = page("/api/requests?q=" + token);
         assertEquals(25, initial.get("items").size());
         assertFalse(itemIds(initial).contains(target));
-        for (String query : List.of(token + " older", "50%_\\ " + token, "aLeX sUpPoRt " + token, target.toUpperCase())) {
+        for (String query : List.of(token + " older", "50%_\\ " + token, "aLeX sUpPoRt " + token, target.toUpperCase(),
+                token + " older Literal 50")) {
             assertEquals(List.of(target), itemIds(page("/api/requests?q=" + encode("  " + query + "  "))));
         }
+        assertEquals(0, page("/api/requests?q=" + encode("50%" + token)).get("items").size());
+        assertEquals(0, page("/api/requests?q=" + encode("50__\\ " + token)).get("items").size());
         JsonNode empty = page("/api/requests?q=" + UUID.randomUUID());
         assertEquals(0, empty.get("items").size());
         assertTrue(empty.get("nextCursor").isNull());

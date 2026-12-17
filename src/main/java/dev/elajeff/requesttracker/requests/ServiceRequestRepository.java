@@ -70,11 +70,17 @@ public class ServiceRequestRepository {
 
     public List<ServiceRequest> findPage(String query, UUID staffId, boolean unassigned, ServiceRequestStatus status,
             QueueCursor after, int limit, UUID ownerId) {
+        // Looked up first: with a subquery here Postgres walks the queue order index, which is slow for rare terms.
+        List<UUID> namedStaff = jdbc.queryForList(
+                "SELECT id FROM support_staff WHERE strpos(lower(name), lower(?)) > 0", UUID.class, query);
+        // The left side of LIKE is the expression in service_requests_search_idx.
         String sql = SELECT_REQUEST + """
-                WHERE strpos(lower(concat_ws(' ', r.title, r.description, r.id::text, coalesce(s.name, ''))), lower(?)) > 0
+                WHERE (lower(r.title || ' ' || r.description || ' ' || r.id::text) LIKE lower(?)
+                    OR r.assignee_id = ANY (?))
                 """;
         List<Object> parameters = new ArrayList<>();
-        parameters.add(query);
+        parameters.add("%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+        parameters.add(namedStaff.toArray(UUID[]::new));
         if (ownerId != null) {
             sql += " AND r.owner_id = ?";
             parameters.add(ownerId);
