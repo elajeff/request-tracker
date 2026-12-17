@@ -62,7 +62,7 @@ class FilteringIntegrationTest extends SupportApiTest {
     }
 
     @Test
-    void statusPreservesRequesterOwnership() throws Exception {
+    void filtersPreserveRequesterOwnership() throws Exception {
         String username = "filter-" + UUID.randomUUID();
         String password = UUID.randomUUID().toString();
         accounts.create(username, "REQUESTER", password);
@@ -79,6 +79,10 @@ class FilteringIntegrationTest extends SupportApiTest {
         assertEquals(2, ids(page(support, "/api/requests?q=" + token + "&status=NEW")).size());
         assertEquals(List.of(own), ids(page(requester, "/api/requests?q=" + token + "&status=NEW&staffId=" + staff)));
         assertEquals(List.of(progress), ids(page(requester, "/api/requests?q=" + token + "&status=IN_PROGRESS&unassigned=true")));
+
+        jdbc.update("UPDATE service_requests SET urgent = TRUE WHERE assignee_id = ?", staff);
+        assertEquals(List.of(own, progress), ids(page(requester, "/api/requests?q=" + token)));
+        assertEquals(List.of(own), ids(page(requester, "/api/requests?q=" + token + "&urgent=true")));
     }
 
     @Test

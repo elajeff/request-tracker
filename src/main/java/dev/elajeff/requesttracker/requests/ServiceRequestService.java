@@ -40,14 +40,16 @@ public class ServiceRequestService {
         return created;
     }
 
-    public RequestQueuePage findPage(String query, String cursor, int limit, UUID staffId, boolean unassigned, ServiceRequestStatus status) {
+    public RequestQueuePage findPage(String query, String cursor, int limit, UUID staffId, boolean unassigned,
+            ServiceRequestStatus status, boolean urgentOnly) {
         PageLimit.validate(limit);
         if (staffId != null && unassigned) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose staffId or unassigned, not both");
         }
         QueueCursor after = cursor == null ? null : QueueCursor.decode(cursor);
         UUID owner = ownerScope(currentAccount.required());
-        List<ServiceRequest> rows = repository.findPage(query.strip(), staffId, unassigned, status, after, limit + 1, owner);
+        List<ServiceRequest> rows = repository.findPage(query.strip(), staffId, unassigned, status, urgentOnly, after,
+                limit + 1, owner);
         List<ServiceRequest> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
         String nextCursor = rows.size() > limit ? QueueCursor.after(items.getLast()).encode() : null;
         return new RequestQueuePage(items, nextCursor, repository.counts(owner));

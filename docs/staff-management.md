@@ -19,7 +19,7 @@ API:
 | `GET /api/staff?q=&limit=&cursor=` | |
 | `PATCH /api/requests/{id}/assignment` | `{"staffId": "<uuid>"}` or `{"unassign": true}` |
 
-Filter the request queue with `staffId=<uuid>` or `unassigned=true`, not both.
+Filter the request queue with `staffId=<uuid>` or `unassigned=true`, not both. `urgent=true` lists only urgent requests, on its own or with either of them.
 
 ## History
 
@@ -31,7 +31,7 @@ Open **Change history** on a request to read it, newest first.
 
 ## Pagination
 
-Requests, staff and history use cursors. Requests are ordered newest first and staff by name, then ID. Pass `nextCursor` from one page as `cursor` in the next call. When you change a filter or search text, start again without a cursor.
+Requests, staff and history use cursors. Urgent requests come first, then the rest, each newest first. Staff are ordered by name, then ID. Pass `nextCursor` from one page as `cursor` in the next call. When you change a filter or search text, start again without a cursor.
 
 ## Migrations
 
