@@ -96,6 +96,23 @@ tests:
         alertname: RequestTrackerSlowResponses
         exp_alerts: []
 
+  - name: A given-up email fires
+    interval: 1m
+    input_series:
+      - series: 'service_emails_failed{job="request-tracker",instance="app:8080"}'
+        values: '0x3 1x3'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: RequestTrackerEmailsFailed
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: RequestTrackerEmailsFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Some emails were given up after five attempts
+
   - name: Healthy traffic stays below the error and latency thresholds
     interval: 1m
     input_series:

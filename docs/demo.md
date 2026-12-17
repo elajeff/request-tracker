@@ -1,6 +1,6 @@
 # Public demo
 
-The [live demo](https://request-tracker-iota.vercel.app) runs on Vercel's free Hobby plan with a Neon Postgres database. `Dockerfile.vercel` builds the dashboard into the Spring Boot jar, so one image serves both the page and the API, with no nginx in front. Of the actuator endpoints, only health is exposed.
+The [live demo](https://request-tracker-iota.vercel.app) runs on Vercel's free Hobby plan with a Neon Postgres database. `Dockerfile.vercel` builds the dashboard into the Spring Boot jar, so one image serves both the page and the API, with no nginx in front. Of the actuator endpoints, only health is exposed. No mail server is configured, so it queues and sends no [email](email.md).
 
 ## Deploying a copy
 

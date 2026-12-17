@@ -1,5 +1,7 @@
 package dev.elajeff.requesttracker.email;
 
+import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -29,5 +31,36 @@ public class EmailOutbox {
                 SELECT r.id, a.email, ?, ? FROM service_requests r JOIN login_accounts a ON a.id = r.owner_id
                 WHERE r.id = ? AND a.enabled AND a.email IS NOT NULL AND a.id <> ?
                 """, subject, body, requestId, actorId);
+    }
+
+    /** The email that has been due longest, locked until commit. Skips any another backend is sending. */
+    Optional<QueuedEmail> lockNextDue() {
+        return jdbc.query("""
+                SELECT id, recipient, subject, body, attempts FROM email_outbox
+                WHERE failed_at IS NULL AND next_attempt_at <= now()
+                ORDER BY next_attempt_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+                """, (row, number) -> new QueuedEmail(row.getLong("id"), row.getString("recipient"),
+                        row.getString("subject"), row.getString("body"), row.getInt("attempts"))).stream().findFirst();
+    }
+
+    void delete(long id) {
+        jdbc.update("DELETE FROM email_outbox WHERE id = ?", id);
+    }
+
+    void retryAfter(long id, Duration delay) {
+        jdbc.update("UPDATE email_outbox SET attempts = attempts + 1, "
+                + "next_attempt_at = now() + ? * interval '1 second' WHERE id = ?", delay.toSeconds(), id);
+    }
+
+    void giveUp(long id) {
+        jdbc.update("UPDATE email_outbox SET attempts = attempts + 1, failed_at = now() WHERE id = ?", id);
+    }
+
+    int countQueued() {
+        return jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE failed_at IS NULL", Integer.class);
+    }
+
+    int countFailed() {
+        return jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE failed_at IS NOT NULL", Integer.class);
     }
 }

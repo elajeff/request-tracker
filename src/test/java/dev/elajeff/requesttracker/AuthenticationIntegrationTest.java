@@ -28,6 +28,7 @@ import org.springframework.scheduling.config.ScheduledTask;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
+import dev.elajeff.requesttracker.email.EmailSender;
 import dev.elajeff.requesttracker.requests.RequestEscalation;
 import dev.elajeff.requesttracker.security.AccountAdministration;
 import tools.jackson.databind.JsonNode;
@@ -448,9 +449,11 @@ class AuthenticationIntegrationTest {
     }
 
     @Test
-    void accountCommandsStartWithoutTheEscalationJob() {
-        try (var command = new SpringApplicationBuilder(RequestTrackerApplication.class).web(WebApplicationType.NONE).run()) {
+    void accountCommandsStartWithoutTheBackgroundJobs() {
+        try (var command = new SpringApplicationBuilder(RequestTrackerApplication.class).web(WebApplicationType.NONE)
+                .run("--spring.mail.host=127.0.0.1")) {
             assertEquals(0, command.getBeanNamesForType(RequestEscalation.class).length);
+            assertEquals(0, command.getBeanNamesForType(EmailSender.class).length);
         }
     }
 

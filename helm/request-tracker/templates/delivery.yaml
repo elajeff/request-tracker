@@ -67,6 +67,7 @@ spec:
               value: health,prometheus
             - name: DIAGNOSTICS_SLOW_REQUEST_MILLIS
               value: {{ .Values.backend.slowRequestMillis | quote }}
+            {{- include "request-tracker.mailEnv" . | nindent 12 }}
           startupProbe:
             httpGet: {path: /actuator/health/liveness, port: http}
             periodSeconds: 5

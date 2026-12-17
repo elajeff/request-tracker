@@ -95,6 +95,7 @@ The live demo doesn't use Kubernetes. `Dockerfile.vercel` builds the dashboard i
 
 - [Authentication and permissions](docs/authentication.md)
 - [Staff and request history](docs/staff-management.md)
+- [Email notifications](docs/email.md)
 - [Design decisions](docs/decisions/)
 - [Service-level objectives](docs/slos.md)
 - [Roadmap](docs/project-plan.md)

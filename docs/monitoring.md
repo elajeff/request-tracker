@@ -4,6 +4,8 @@ An optional Docker Compose overlay adds Prometheus and Grafana. Prometheus scrap
 
 The backend also publishes `service_requests_urgent`, the number of requests currently marked urgent, refreshed once a minute. Every replica reports the total for the whole database, so combine replicas with `max`, not `sum`.
 
+With a mail server configured, `service_emails_queued` and `service_emails_failed` count the [emails](email.md) still waiting and given up, also for the whole database.
+
 ## Start it
 
 Create a Grafana admin password file once. It is git-ignored (`.env.*`). Do not run this again over an existing file.
@@ -34,6 +36,7 @@ Metrics are kept for seven days in a named volume. To stop monitoring without to
 | RequestTrackerUnavailable | The metrics target is down or missing | 1 min |
 | RequestTrackerHighErrorRate | More than 5% of requests return 5xx | 5 min |
 | RequestTrackerSlowResponses | Mean response time is over 1 second | 5 min |
+| RequestTrackerEmailsFailed | At least one email was given up | 1 min |
 
 The two traffic alerts need at least 0.1 requests per second over five minutes, so a single stray request on an idle dev machine does not trigger them. No notifications are configured; the alerts only show on Prometheus's Alerts page. The thresholds are development defaults, looser than the [service-level objectives](slos.md). An unavailable target could be a dead app or a failed scrape, so check the target error and the app logs.
 

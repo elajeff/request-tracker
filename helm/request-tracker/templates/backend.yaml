@@ -41,6 +41,7 @@ spec:
               value: {{ .Values.backend.sessionCookieSecure | quote }}
             - name: DIAGNOSTICS_SLOW_REQUEST_MILLIS
               value: {{ .Values.backend.slowRequestMillis | quote }}
+            {{- include "request-tracker.mailEnv" . | nindent 12 }}
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:

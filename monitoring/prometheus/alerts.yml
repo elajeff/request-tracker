@@ -28,3 +28,11 @@ groups:
           severity: warning
         annotations:
           summary: Mean application response latency exceeds one second
+      - alert: RequestTrackerEmailsFailed
+        # Every backend reports the total for the whole database.
+        expr: max(service_emails_failed{job="request-tracker"}) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Some emails were given up after five attempts
