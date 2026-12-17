@@ -167,6 +167,21 @@ class AccountAdminIntegrationTest extends SupportApiTest {
     }
 
     @Test
+    void supportSetsAndRemovesAnEmailAddress() throws Exception {
+        String name = username();
+        var created = send("POST", "/api/accounts", Map.of("username", name, "role", "REQUESTER",
+                "password", password(), "email", " a@example.com "));
+        assertEquals("a@example.com", json.readTree(created.body()).get("email").asString());
+        String path = "/api/accounts/" + name + "/email";
+        assertEquals("b@example.com", read(send("PUT", path, Map.of("email", "b@example.com"))).get("email").asString());
+        for (String invalid : List.of("nobody", "a@example.com,b@example.com", "a@example.com\r\nBcc: b@example.com")) {
+            assertEquals(400, send("PUT", path, Map.of("email", invalid)).statusCode(), invalid);
+        }
+        assertTrue(read(send("PUT", path, Map.of("email", ""))).get("email").isNull());
+        assertEquals(403, send("PUT", "/api/accounts/demo-requester/email", Map.of("email", "a@example.com")).statusCode());
+    }
+
+    @Test
     void demoAccountsSignInWithThePasswordTheSessionShows() throws Exception {
         // As if DEMO_PASSWORD had changed, and demo-requester was changed while demo mode was off.
         jdbc.update("UPDATE login_accounts SET password_hash = ? WHERE username = 'demo-support'", passwords.encode(password()));

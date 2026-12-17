@@ -437,6 +437,17 @@ class AuthenticationIntegrationTest {
     }
 
     @Test
+    void nothingIsQueuedWithoutAMailServer() throws Exception {
+        var requester = account("REQUESTER");
+        var support = account("SUPPORT");
+        String id = create(requester, "No mail server");
+        jdbc.update("UPDATE login_accounts SET email = 'owner@example.com' "
+                + "WHERE id = (SELECT owner_id FROM service_requests WHERE id = ?::uuid)", id);
+        assertEquals(201, support.send("POST", "/api/requests/" + id + "/comments", "{\"body\":\"On it\"}").statusCode());
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM email_outbox WHERE request_id = ?::uuid", Integer.class, id));
+    }
+
+    @Test
     void accountCommandsStartWithoutTheEscalationJob() {
         try (var command = new SpringApplicationBuilder(RequestTrackerApplication.class).web(WebApplicationType.NONE).run()) {
             assertEquals(0, command.getBeanNamesForType(RequestEscalation.class).length);

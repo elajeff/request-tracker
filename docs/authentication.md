@@ -24,7 +24,8 @@ SUPPORT users manage accounts from **Manage accounts** on the dashboard, or thro
 | Call | Body |
 | --- | --- |
 | `GET /api/accounts?q=&limit=&cursor=` | |
-| `POST /api/accounts` | `{"username": "alice", "role": "SUPPORT", "password": "..."}` |
+| `POST /api/accounts` | `{"username": "alice", "role": "SUPPORT", "password": "...", "email": "alice@example.com"}` (`email` is optional) |
+| `PUT /api/accounts/{username}/email` | `{"email": "alice@example.com"}`, or `""` to remove it |
 | `PATCH /api/accounts/{username}/enabled` | `{"enabled": false}` |
 | `PATCH /api/accounts/{username}/role` | `{"role": "REQUESTER"}` |
 | `PUT /api/accounts/{username}/password` | `{"password": "..."}` |
@@ -32,6 +33,7 @@ SUPPORT users manage accounts from **Manage accounts** on the dashboard, or thro
 - Disabling an account, changing its role or resetting its password ends that account's sessions. A session keeps the role it logged in with, so this is what makes a role change take effect.
 - At least one enabled SUPPORT account must always exist. A change that would remove the last one is refused with 409, from the page, the API or the command line.
 - On the dashboard you cannot disable or demote your own account. You can reset your own password, which signs you out.
+- The email address is optional. Only support can set it, when creating an account or later in **Manage accounts**.
 - Passwords are never returned. Search matches usernames and ignores case, and results are ordered by username.
 
 ## Creating accounts

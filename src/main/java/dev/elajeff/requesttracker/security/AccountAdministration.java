@@ -50,7 +50,7 @@ public class AccountAdministration {
         validatePassword(demoPassword);
         DEMO_ACCOUNTS.forEach((username, role) -> {
             String hash = passwords.encode(demoPassword);
-            if (accounts.insert(UUID.randomUUID(), username, hash, role).isEmpty()) {
+            if (accounts.insert(UUID.randomUUID(), username, hash, role, null).isEmpty()) {
                 accounts.setPasswordHash(username, hash);
                 accounts.setEnabled(username, true);
                 accounts.setRole(username, role);
@@ -72,14 +72,27 @@ public class AccountAdministration {
 
     @Transactional
     public Account create(String username, String role, String password) {
+        return create(username, role, password, null);
+    }
+
+    @Transactional
+    public Account create(String username, String role, String password, String email) {
         validateUsername(username);
         if (username.equals(SYSTEM_USERNAME)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The username system is reserved");
         }
         AccountRole accountRole = parseRole(role);
         validatePassword(password);
-        return accounts.insert(UUID.randomUUID(), username, passwords.encode(password), accountRole).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.CONFLICT, "Account already exists"));
+        String address = parseEmail(email);
+        return accounts.insert(UUID.randomUUID(), username, passwords.encode(password), accountRole, address)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Account already exists"));
+    }
+
+    @Transactional
+    public Account setEmail(String username, String email) {
+        validateUsername(username);
+        keepProtectedAccount(username);
+        return found(accounts.setEmail(username, parseEmail(email)));
     }
 
     @Transactional
@@ -164,6 +177,16 @@ public class AccountAdministration {
     private static AccountRole parseRole(String role) {
         return Stream.of(AccountRole.values()).filter(candidate -> candidate.name().equals(role)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Role must be REQUESTER or SUPPORT"));
+    }
+
+    // Null when there is no address. Commas and angle brackets could make one value name several recipients.
+    private static String parseEmail(String email) {
+        if (email == null || email.isBlank()) return null;
+        String address = email.strip();
+        if (address.length() > 254 || !address.matches("[^@\\s\\p{Cntrl},;:<>\"()\\[\\]]+@[^@\\s\\p{Cntrl},;:<>\"()\\[\\]]+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter one email address, like name@example.com");
+        }
+        return address;
     }
 
     private static void validatePassword(String password) {

@@ -14,8 +14,11 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class AccountRepository implements UserDetailsService {
+    private static final String COLUMNS = "id, username, role, enabled, email";
+
     private static final RowMapper<Account> ROW_MAPPER = (row, number) -> new Account(row.getObject("id", UUID.class),
-            row.getString("username"), AccountRole.valueOf(row.getString("role")), row.getBoolean("enabled"));
+            row.getString("username"), AccountRole.valueOf(row.getString("role")), row.getBoolean("enabled"),
+            row.getString("email"));
 
     private final JdbcTemplate jdbc;
 
@@ -24,13 +27,13 @@ public class AccountRepository implements UserDetailsService {
     }
 
     public Optional<Account> find(String username) {
-        return jdbc.query("SELECT id, username, role, enabled FROM login_accounts WHERE username = ?",
+        return jdbc.query("SELECT " + COLUMNS + " FROM login_accounts WHERE username = ?",
                 ROW_MAPPER, username).stream().findFirst();
     }
 
     public List<Account> findPage(String afterUsername, int limit, String query, String hiddenUsername) {
-        return jdbc.query("""
-                SELECT id, username, role, enabled FROM login_accounts
+        return jdbc.query("SELECT " + COLUMNS + """
+                 FROM login_accounts
                 WHERE strpos(username, lower(?)) > 0 AND (?::varchar IS NULL OR username > ?)
                 AND (?::varchar IS NULL OR username <> ?)
                 ORDER BY username LIMIT ?
@@ -38,26 +41,31 @@ public class AccountRepository implements UserDetailsService {
     }
 
     // Empty when the username is taken.
-    public Optional<Account> insert(UUID id, String username, String passwordHash, AccountRole role) {
+    public Optional<Account> insert(UUID id, String username, String passwordHash, AccountRole role, String email) {
         return jdbc.query("""
-                INSERT INTO login_accounts (id, username, password_hash, role) VALUES (?, ?, ?, ?)
-                ON CONFLICT (username) DO NOTHING RETURNING id, username, role, enabled
-                """, ROW_MAPPER, id, username, passwordHash, role.name()).stream().findFirst();
+                INSERT INTO login_accounts (id, username, password_hash, role, email) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT (username) DO NOTHING RETURNING\s""" + COLUMNS,
+                ROW_MAPPER, id, username, passwordHash, role.name(), email).stream().findFirst();
     }
 
     public Optional<Account> setEnabled(String username, boolean enabled) {
-        return jdbc.query("UPDATE login_accounts SET enabled = ? WHERE username = ? RETURNING id, username, role, enabled",
+        return jdbc.query("UPDATE login_accounts SET enabled = ? WHERE username = ? RETURNING " + COLUMNS,
                 ROW_MAPPER, enabled, username).stream().findFirst();
     }
 
     public Optional<Account> setRole(String username, AccountRole role) {
-        return jdbc.query("UPDATE login_accounts SET role = ? WHERE username = ? RETURNING id, username, role, enabled",
+        return jdbc.query("UPDATE login_accounts SET role = ? WHERE username = ? RETURNING " + COLUMNS,
                 ROW_MAPPER, role.name(), username).stream().findFirst();
     }
 
     public Optional<Account> setPasswordHash(String username, String passwordHash) {
-        return jdbc.query("UPDATE login_accounts SET password_hash = ? WHERE username = ? RETURNING id, username, role, enabled",
+        return jdbc.query("UPDATE login_accounts SET password_hash = ? WHERE username = ? RETURNING " + COLUMNS,
                 ROW_MAPPER, passwordHash, username).stream().findFirst();
+    }
+
+    public Optional<Account> setEmail(String username, String email) {
+        return jdbc.query("UPDATE login_accounts SET email = ? WHERE username = ? RETURNING " + COLUMNS,
+                ROW_MAPPER, email, username).stream().findFirst();
     }
 
     public List<String> lockEnabledSupportUsernames() {

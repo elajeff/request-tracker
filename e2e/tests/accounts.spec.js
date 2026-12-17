@@ -17,7 +17,7 @@ test('support creates an account and changes its status, role and password', asy
   await page.getByLabel('Initial password').fill(password);
   const created = await mutate(page, 'POST', '/api/accounts',
     () => page.getByRole('button', { name: 'Create account', exact: true }).click(), 201);
-  expect(created).toEqual({ id: expect.any(String), username, role: 'REQUESTER', enabled: true });
+  expect(created).toEqual({ id: expect.any(String), username, role: 'REQUESTER', enabled: true, email: null });
   const row = accountRow(page, username);
   await expect(row).toContainText(`${username} · Requester · Active`);
   await expect(page.getByRole('textbox', { name: 'Username', exact: true })).toHaveValue('');
@@ -30,6 +30,13 @@ test('support creates an account and changes its status, role and password', asy
   await row.getByRole('combobox', { name: `Role for ${username}` }).selectOption('SUPPORT');
   await mutate(page, 'PATCH', `/api/accounts/${username}/role`, () => row.getByRole('button', { name: 'Save role' }).click());
   await expect(row).toContainText('Support · Active');
+
+  const email = row.getByRole('textbox', { name: `Email for ${username}` });
+  await email.fill(`${username}@example.com`);
+  await mutate(page, 'PUT', `/api/accounts/${username}/email`, () => email.press('Enter'));
+  await expect(page.getByText('Email saved.', { exact: true })).toBeVisible();
+  await expect(email).toBeFocused();
+  await expect(row.getByRole('button', { name: 'Save email' })).toBeDisabled();
 
   const newPassword = `second-${randomUUID()}`;
   await row.getByLabel(`New password for ${username}`).fill(newPassword);

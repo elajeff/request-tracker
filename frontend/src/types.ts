@@ -62,6 +62,8 @@ export interface Account {
   username: string;
   role: Role;
   enabled: boolean;
+  // Missing from backends without account emails, which still answer during a rollout.
+  email?: string | null;
   /** Only the account list sends this. Demo mode doesn't let anyone change these accounts. */
   locked?: boolean;
 }
