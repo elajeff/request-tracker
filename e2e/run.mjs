@@ -50,7 +50,7 @@ try {
   ({ code } = await compose(['config', '--quiet']));
   if (!code && !interrupted) ({ code } = await compose(['build']));
   if (!code && !interrupted) {
-    ({ code } = await compose(['up', '--detach', 'postgres', 'request-tracker', 'frontend']));
+    ({ code } = await compose(['up', '--detach', 'postgres', 'mailpit', 'request-tracker', 'frontend']));
   }
   if (!code && !interrupted) {
     for (const [name, role] of [['support', 'SUPPORT'], ['requester', 'REQUESTER'], ['other', 'REQUESTER']]) {

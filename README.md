@@ -24,6 +24,19 @@ Everyone shares the same data. If the last reset was over an hour ago when someo
 - Cursor pagination for requests, staff and history.
 - Session login with CSRF protection.
 
+## Respond-by times and email
+
+A new request has a respond-by time: 6 hours for High, 24 for Medium, 72 for Low. If support hasn't commented on it or moved it out of New by then, its priority goes up a step and the clock restarts. An overdue High request is marked urgent and moves to the top of the queue. Requesters with an email address get mail when support comments or changes the status.
+
+The hard parts:
+
+- **Several backends.** Each one runs the escalation job and the mail sender. They lock rows with `FOR UPDATE SKIP LOCKED`, so they share the work without a leader.
+- **Not losing mail.** The email is written to an outbox table in the same transaction as the change, and sent afterwards with retries.
+- **At-least-once.** A backend that stops right after the mail server accepted an email sends it again.
+- **Rolling updates.** Old backends keep writing while new ones start, so database triggers fill and clear the new columns for them.
+
+More in [email notifications](docs/email.md), [request history](docs/staff-management.md#history) and the [decision record](docs/decisions/0002-background-job-and-email-outbox.md).
+
 ## Running it
 
 You need Java 21, Node.js 24 and Docker. The Maven wrapper is included.
