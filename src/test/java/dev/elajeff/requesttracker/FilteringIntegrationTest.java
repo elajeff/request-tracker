@@ -121,7 +121,8 @@ class FilteringIntegrationTest extends SupportApiTest {
             cursor = next.get("nextCursor").isNull() ? null : next.get("nextCursor").asString();
         }
         assertEquals(expected, all);
-        assertEquals(33, collect(support, "/api/staff?q=%25_&limit=10").size());
+        assertEquals(33, collect(support, "/api/staff?q="
+                + URLEncoder.encode(token.substring("Search".length()), StandardCharsets.UTF_8) + "&limit=10").size());
         JsonNode matches = page(support, path.replace("limit=10", "limit=100"));
         assertTrue(matches.get("items").valueStream().anyMatch(item -> !item.get("active").asBoolean()));
         assertEquals(ids(page(support, "/api/staff?limit=100")), ids(page(support, "/api/staff?q=%20%20&limit=100")));
