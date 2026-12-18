@@ -99,7 +99,7 @@ If the cluster is gone, the dump is the only copy of the data, so keep it somewh
 
 1. Create a new cluster, load the images, and create the namespace and a database Secret as in [Running on Kubernetes](kubernetes.md). Run the namespace, Secret, Helm and restore commands against the new cluster. The password does not have to match the old one, because the dump carries no owners or grants.
 2. Install the chart with the same image tags as the backup. The backend creates an empty schema on its first start.
-3. Stop the backend, restore the dump over the empty schema, and start it again. A running backend raises overdue requests, so if you're going to compare the data (below), remove the script's last `k scale` line, run the query, and only then start the backend with `kubectl --context <new context> -n request-tracker scale deploy/request-tracker --replicas=1`:
+3. Stop the backend, restore the dump over the empty schema, and start it again. A running backend raises overdue requests, so if you're going to compare the data (below), remove the script's last `k scale` line before you run it. After the query, start the backend with `kubectl --context <new context> -n request-tracker scale deploy/request-tracker --replicas=1`. The restore script:
 
 ```sh
 (
