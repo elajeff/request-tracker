@@ -215,6 +215,13 @@ class AccountAdminIntegrationTest extends SupportApiTest {
                 jdbc.queryForList("SELECT username FROM login_accounts ORDER BY username", String.class));
         assertEquals(10, jdbc.queryForObject("SELECT count(*) FROM service_requests", Integer.class));
         assertEquals(6, jdbc.queryForObject("SELECT count(first_response_at) FROM service_requests", Integer.class));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM service_requests WHERE urgent AND respond_by < now()", Integer.class));
+        assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM request_history "
+                + "WHERE actor_username = 'system' AND actor_account_id IS NULL", Integer.class));
+        // The other waiting samples aren't overdue, so the escalation job leaves them alone.
+        assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM service_requests "
+                + "WHERE status = 'NEW' AND NOT urgent AND respond_by > now() + interval '1 hour'", Integer.class));
 
         String name = username();
         accounts.create(name, "REQUESTER", password());

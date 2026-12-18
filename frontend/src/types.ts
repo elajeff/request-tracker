@@ -8,6 +8,10 @@ export interface ServiceRequest {
   status: RequestStatus;
   priority: RequestPriority;
   createdAt: string;
+  // Missing from backends without response times, which still answer during a rollout.
+  respondBy?: string;
+  firstResponseAt?: string | null;
+  urgent?: boolean;
   assignee: string | null;
   assigneeId: string | null;
   assigneeActive: boolean | null;

@@ -14,6 +14,8 @@ export interface QueueFilters {
   /** A staff ID, "unassigned", or "" for everyone. */
   staff: string;
   status: string;
+  /** "urgent", or "" for all requests. */
+  urgency: string;
 }
 
 const emptyCounts: RequestCounts = {
@@ -33,13 +35,15 @@ const sameFilters = (a: QueueFilters | null, b: QueueFilters) =>
   a !== null &&
   a.query === b.query &&
   a.staff === b.staff &&
-  a.status === b.status;
+  a.status === b.status &&
+  a.urgency === b.urgency;
 
 function queuePath(filters: QueueFilters, cursor: string | null) {
   const params = new URLSearchParams({ limit: "25", q: filters.query.trim() });
   if (filters.staff === "unassigned") params.set("unassigned", "true");
   else if (filters.staff) params.set("staffId", filters.staff);
   if (filters.status) params.set("status", filters.status);
+  if (filters.urgency) params.set("urgent", "true");
   if (cursor) params.set("cursor", cursor);
   return `/api/requests?${params}`;
 }
@@ -51,7 +55,7 @@ function queuePath(filters: QueueFilters, cursor: string | null) {
  */
 export function useRequestQueue(
   api: Api,
-  { query, staff, status }: QueueFilters,
+  { query, staff, status, urgency }: QueueFilters,
   onConnection: (connected: boolean) => void,
 ) {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
@@ -68,10 +72,17 @@ export function useRequestQueue(
   // Bumped on every local edit. A page requested before an edit is discarded
   // and fetched again, so it cannot put old field values back.
   const revision = useRef(0);
-  const latestFilters = useRef<QueueFilters>({ query, staff, status });
+  const latestFilters = useRef<QueueFilters>({
+    query,
+    staff,
+    status,
+    urgency,
+  });
   // A refresh can load a save before the save's response arrives. Saves check
   // this list, not the card's older copy, so they aren't applied twice.
   const latestRequests = useRef(requests);
+  // False while pages still to load can hold urgent requests.
+  const allUrgentLoaded = useRef(true);
 
   const fetchPage = useCallback(
     async (filters: QueueFilters, after: string | null) => {
@@ -98,6 +109,10 @@ export function useRequestQueue(
         );
         setCounts(page.counts);
         setCursor(page.nextCursor);
+        // Urgent requests come first, so one that isn't urgent is past them all.
+        // Taken from the server's page, as a save can clear urgent on a card.
+        allUrgentLoaded.current =
+          page.nextCursor === null || page.items.some((item) => !item.urgent);
         setLoadedFilters(filters);
         setAssignees((previous) =>
           uniqueById([
@@ -132,16 +147,16 @@ export function useRequestQueue(
 
   useEffect(() => {
     const timer = window.setTimeout(
-      () => void fetchPage({ query, staff, status }, null),
+      () => void fetchPage({ query, staff, status, urgency }, null),
       250,
     );
     return () => {
       window.clearTimeout(timer);
       inFlight.current?.abort();
     };
-  }, [fetchPage, query, staff, status]);
+  }, [fetchPage, query, staff, status, urgency]);
 
-  const current = { query, staff, status };
+  const current = { query, staff, status, urgency };
   useEffect(() => {
     latestFilters.current = current;
     latestRequests.current = requests;
@@ -181,13 +196,25 @@ export function useRequestQueue(
     created(item: ServiceRequest) {
       revision.current++;
       const filters = latestFilters.current;
-      if (filters.query || filters.staff || filters.status) {
-        // A new request may not match the filters, and the server decides that.
+      if (
+        filters.query ||
+        filters.staff ||
+        filters.status ||
+        filters.urgency ||
+        !allUrgentLoaded.current
+      ) {
+        // A new request may not match the filters, or may belong below urgent
+        // ones that aren't loaded. The server decides that.
         void fetchPage(filters, null);
         return;
       }
       if (latestRequests.current.some((known) => known.id === item.id)) return;
-      setRequests((previous) => [item, ...previous]);
+      // Urgent requests stay first, as in the server's order.
+      setRequests((previous) => [
+        ...previous.filter((known) => known.urgent),
+        item,
+        ...previous.filter((known) => !known.urgent),
+      ]);
       setCounts((previous) => ({
         ...previous,
         total: previous.total + 1,

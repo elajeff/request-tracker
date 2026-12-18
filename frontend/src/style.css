@@ -460,6 +460,11 @@ h1 {
   background: #eef6f0;
 }
 
+.urgency-urgent {
+  color: #fff;
+  background: #bd4750;
+}
+
 .request-description {
   margin: 13px 0 14px;
   color: #66738a;

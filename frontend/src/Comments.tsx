@@ -5,9 +5,11 @@ import { errorMessage, uniqueById } from "./helpers";
 export function Comments({
   request,
   api,
+  onPosted,
 }: {
   request: ServiceRequest;
   api: Api;
+  onPosted: (comment: RequestComment) => void;
 }) {
   const [comments, setComments] = useState<RequestComment[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -72,6 +74,7 @@ export function Comments({
             );
             setText("");
             textarea.current?.focus();
+            onPosted(created);
           } catch (failure) {
             setError(`Could not add comment: ${errorMessage(failure)}`);
           } finally {
