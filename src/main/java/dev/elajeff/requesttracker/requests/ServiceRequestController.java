@@ -39,7 +39,8 @@ public class ServiceRequestController {
             @RequestParam(defaultValue = "25") int limit,
             @RequestParam(required = false) UUID staffId,
             @RequestParam(defaultValue = "false") boolean unassigned,
-            @RequestParam(required = false) String status) {
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "false") boolean urgent) {
         // Parsed by hand because Spring binds an empty enum parameter to null, and "status=" must be rejected.
         ServiceRequestStatus selectedStatus = null;
         if (status != null) {
@@ -49,7 +50,7 @@ public class ServiceRequestController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid request status");
             }
         }
-        return service.findPage(q, cursor, limit, staffId, unassigned, selectedStatus);
+        return service.findPage(q, cursor, limit, staffId, unassigned, selectedStatus, urgent);
     }
 
     @GetMapping("/{id}")

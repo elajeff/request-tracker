@@ -97,8 +97,9 @@ public class ServiceRequestRepository {
         jdbc.update("UPDATE service_requests SET assignee_id = ? WHERE id = ?", staffId, id);
     }
 
+    /** Urgent requests first, then the rest, each newest first. */
     public List<ServiceRequest> findPage(String query, UUID staffId, boolean unassigned, ServiceRequestStatus status,
-            QueueCursor after, int limit, UUID ownerId) {
+            boolean urgentOnly, QueueCursor after, int limit, UUID ownerId) {
         // Looked up first: with a subquery here Postgres walks the queue order index, which is slow for rare terms.
         List<UUID> namedStaff = jdbc.queryForList(
                 "SELECT id FROM support_staff WHERE strpos(lower(name), lower(?)) > 0", UUID.class, query);
@@ -124,14 +125,28 @@ public class ServiceRequestRepository {
             sql += " AND r.status = ?";
             parameters.add(status.name());
         }
-        if (after != null) {
-            sql += " AND (r.created_at, r.id) < (?, ?)";
-            parameters.add(Timestamp.from(after.createdAt()));
-            parameters.add(after.id());
+        // A cursor among the other requests is already past every urgent one.
+        List<Boolean> sections = new ArrayList<>();
+        if (after == null || after.urgent()) sections.add(true);
+        if (!urgentOnly) sections.add(false);
+        if (sections.isEmpty()) return List.of();
+        // Each section is selected on its own so that it can walk an index in queue order.
+        List<String> selects = new ArrayList<>();
+        List<Object> pageParameters = new ArrayList<>();
+        for (boolean urgent : sections) {
+            String select = sql + (urgent ? " AND r.urgent" : " AND NOT r.urgent");
+            pageParameters.addAll(parameters);
+            if (after != null && after.urgent() == urgent) {
+                select += " AND (r.created_at, r.id) < (?, ?)";
+                pageParameters.add(Timestamp.from(after.createdAt()));
+                pageParameters.add(after.id());
+            }
+            selects.add("(" + select + " ORDER BY r.created_at DESC, r.id DESC LIMIT ?)");
+            pageParameters.add(limit);
         }
-        sql += " ORDER BY r.created_at DESC, r.id DESC LIMIT ?";
-        parameters.add(limit);
-        return jdbc.query(sql, ROW_MAPPER, parameters.toArray());
+        pageParameters.add(limit);
+        return jdbc.query("SELECT * FROM (" + String.join(" UNION ALL ", selects)
+                + ") page ORDER BY urgent DESC, created_at DESC, id DESC LIMIT ?", ROW_MAPPER, pageParameters.toArray());
     }
 
     public RequestQueuePage.Counts counts(UUID ownerId) {

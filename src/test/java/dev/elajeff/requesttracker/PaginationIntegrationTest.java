@@ -93,6 +93,36 @@ class PaginationIntegrationTest extends SupportApiTest {
     }
 
     @Test
+    void urgentRequestsComeFirstAcrossQueuePages() throws Exception {
+        String query = UUID.randomUUID().toString();
+        List<String> ids = new ArrayList<>();
+        for (int day = 1; day <= 6; day++) {
+            String id = UUID.randomUUID().toString();
+            insert(id, query, "Details", null, "2026-01-0" + day + "T00:00:00Z");
+            ids.add(id);
+        }
+        jdbc.update("UPDATE service_requests SET urgent = TRUE WHERE id IN (?::uuid, ?::uuid, ?::uuid)",
+                ids.get(0), ids.get(2), ids.get(4));
+        String path = "/api/requests?q=" + query + "&limit=2";
+        JsonNode first = page(path);
+        assertEquals(List.of(ids.get(4), ids.get(2)), itemIds(first));
+        JsonNode second = page(path + "&cursor=" + cursor(first));
+        assertEquals(List.of(ids.get(0), ids.get(5)), itemIds(second));
+        JsonNode last = page(path + "&cursor=" + cursor(second));
+        assertEquals(List.of(ids.get(3), ids.get(1)), itemIds(last));
+        assertTrue(last.get("nextCursor").isNull());
+        // Backends from before urgent requests came first only accept this format.
+        String previousFormat = "2026-01-06T00:00:00Z," + ids.get(5);
+        assertEquals(Base64.getUrlEncoder().withoutPadding().encodeToString(previousFormat.getBytes(StandardCharsets.UTF_8)),
+                second.get("nextCursor").asString());
+
+        JsonNode urgent = page(path + "&urgent=true");
+        assertEquals(List.of(ids.get(4), ids.get(2)), itemIds(urgent));
+        assertEquals(List.of(ids.get(0)), itemIds(page(path + "&urgent=true&cursor=" + cursor(urgent))));
+        assertEquals(List.of(), itemIds(page(path + "&urgent=true&cursor=" + cursor(second))));
+    }
+
+    @Test
     void historyPagesAreScopedNewestFirstAndStableAcrossNewChanges() throws Exception {
         String id = UUID.randomUUID().toString();
         insert(id, "History pagination", "Details", null, "2026-01-01T00:00:00Z");
