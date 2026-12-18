@@ -169,7 +169,8 @@ public class ServiceRequestService {
     @Transactional
     public RequestComment addComment(UUID id, String body) {
         Account account = currentAccount.required();
-        ServiceRequest request = findVisible(account, id);
+        // Locked, so a request the demo reset is deleting gives 404 instead of a foreign key error.
+        ServiceRequest request = findForUpdate(account, id);
         RequestComment comment = repository.addComment(id, body.strip(), account.id(), account.username());
         emails.queueForOwner(id, account.id(), request.title(), "Support commented on your request \""
                 + request.title() + "\":\n\n" + comment.body() + "\n\nRequest ID: " + id);

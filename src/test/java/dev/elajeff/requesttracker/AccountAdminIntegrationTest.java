@@ -271,6 +271,32 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         assertEquals(200, pageLoad.get(10, TimeUnit.SECONDS).statusCode());
     }
 
+    @Test
+    void commentOnARequestTheDemoResetDeletedGetsNotFound() throws Exception {
+        String id = json.readTree(send("POST", "/api/requests", Map.of("title", "Reset away", "description", "Old")).body())
+                .get("id").asString();
+
+        var comment = transactions.execute(status -> {
+            // What the demo reset holds while it deletes the requests.
+            jdbc.execute("LOCK TABLE service_requests IN EXCLUSIVE MODE");
+            var posted = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return send("POST", "/api/requests/" + id + "/comments", Map.of("body", "Too late"));
+                } catch (Exception error) {
+                    throw new CompletionException(error);
+                }
+            });
+            while (!posted.isDone() && jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) == 0) {
+                Thread.onSpinWait();
+            }
+            jdbc.update("DELETE FROM request_history WHERE request_id = ?::uuid", id);
+            jdbc.update("DELETE FROM service_requests WHERE id = ?::uuid", id);
+            return posted;
+        });
+
+        assertEquals(404, comment.get(10, TimeUnit.SECONDS).statusCode());
+    }
+
     private void saveDemoOwner() {
         jdbc.update("""
                 INSERT INTO login_accounts (id, username, password_hash, role) VALUES (?, 'demo-owner', ?, 'SUPPORT')
