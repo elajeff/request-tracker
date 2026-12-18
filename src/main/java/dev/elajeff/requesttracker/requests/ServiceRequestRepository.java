@@ -12,13 +12,17 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class ServiceRequestRepository {
-    private static final RowMapper<ServiceRequest> ROW_MAPPER = (row, number) -> new ServiceRequest(
-            row.getObject("id", UUID.class), row.getString("title"), row.getString("description"),
-            ServiceRequestStatus.valueOf(row.getString("status")),
-            ServiceRequestPriority.valueOf(row.getString("priority")),
-            row.getTimestamp("created_at").toInstant(), row.getString("assignee"),
-            row.getObject("assignee_id", UUID.class), row.getObject("assignee_active", Boolean.class),
-            row.getString("requester"));
+    private static final RowMapper<ServiceRequest> ROW_MAPPER = (row, number) -> {
+        Timestamp firstResponseAt = row.getTimestamp("first_response_at");
+        return new ServiceRequest(
+                row.getObject("id", UUID.class), row.getString("title"), row.getString("description"),
+                ServiceRequestStatus.valueOf(row.getString("status")),
+                ServiceRequestPriority.valueOf(row.getString("priority")),
+                row.getTimestamp("created_at").toInstant(), row.getTimestamp("respond_by").toInstant(),
+                firstResponseAt == null ? null : firstResponseAt.toInstant(), row.getString("assignee"),
+                row.getObject("assignee_id", UUID.class), row.getObject("assignee_active", Boolean.class),
+                row.getString("requester"));
+    };
 
     private static final RowMapper<RequestHistoryEntry> HISTORY_ROW_MAPPER = (row, number) -> new RequestHistoryEntry(
             row.getLong("id"), row.getString("field"), row.getString("old_value"), row.getString("new_value"),
@@ -29,7 +33,7 @@ public class ServiceRequestRepository {
             row.getString("author_username"));
 
     private static final String SELECT_REQUEST = """
-            SELECT r.id, r.title, r.description, r.status, r.priority, r.created_at,
+            SELECT r.id, r.title, r.description, r.status, r.priority, r.created_at, r.respond_by, r.first_response_at,
                 r.assignee_id, s.name AS assignee, s.active AS assignee_active,
                 a.username AS requester
             FROM service_requests r LEFT JOIN support_staff s ON s.id = r.assignee_id
@@ -62,6 +66,11 @@ public class ServiceRequestRepository {
 
     public void updatePriority(UUID id, ServiceRequestPriority priority) {
         jdbc.update("UPDATE service_requests SET priority = ? WHERE id = ?", priority.name(), id);
+    }
+
+    /** Sets the first response time once; later calls change nothing. */
+    public void recordFirstResponse(UUID id) {
+        jdbc.update("UPDATE service_requests SET first_response_at = now() WHERE id = ? AND first_response_at IS NULL", id);
     }
 
     public void updateAssignment(UUID id, UUID staffId) {

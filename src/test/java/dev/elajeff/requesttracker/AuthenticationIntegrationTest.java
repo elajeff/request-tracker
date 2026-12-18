@@ -3,6 +3,8 @@ package dev.elajeff.requesttracker;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -284,11 +286,74 @@ class AuthenticationIntegrationTest {
             Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
             var after = jdbc.queryForList("SELECT * FROM " + schema + ".service_requests");
             assertNull(after.getFirst().remove("owner_id"));
+            assertNotNull(after.getFirst().remove("respond_by"));
+            assertNull(after.getFirst().remove("first_response_at"));
             assertEquals(before, after);
             assertEquals(history, jdbc.queryForList("SELECT id,request_id,field,old_value,new_value,changed_at FROM " + schema + ".request_history"));
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + schema + ".request_history WHERE actor_account_id IS NOT NULL OR actor_username IS NOT NULL", Integer.class));
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + schema + ".login_accounts", Integer.class));
             assertEquals("6", jdbc.queryForObject("SELECT version FROM " + schema + ".flyway_schema_history WHERE version='6' AND success", String.class));
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+        }
+    }
+
+    @Test
+    void respondByFollowsPriorityAndOnlySupportCanRespond() throws Exception {
+        var requester = account("REQUESTER");
+        var support = account("SUPPORT");
+        String path = "/api/requests/" + create(requester, "Waiting");
+        assertEquals(201, requester.send("POST", path + "/comments", "{\"body\":\"Any news?\"}").statusCode());
+        var waiting = json.readTree(requester.send("GET", path, null).body());
+        assertEquals(Instant.parse(waiting.get("createdAt").asString()).plus(Duration.ofHours(24)),
+                Instant.parse(waiting.get("respondBy").asString()));
+        assertTrue(waiting.get("firstResponseAt").isNull());
+
+        var raised = json.readTree(support.send("PATCH", path + "/priority", "{\"priority\":\"HIGH\"}").body());
+        var change = json.readTree(support.send("GET", path + "/history?limit=1", null).body()).get("items").get(0);
+        assertEquals(Instant.parse(change.get("changedAt").asString()).plus(Duration.ofHours(6)),
+                Instant.parse(raised.get("respondBy").asString()));
+
+        var reply = json.readTree(support.send("POST", path + "/comments", "{\"body\":\"On it\"}").body());
+        var started = json.readTree(support.send("PATCH", path + "/status", "{\"status\":\"IN_PROGRESS\"}").body());
+        assertEquals(reply.get("createdAt").asString(), started.get("firstResponseAt").asString());
+        assertEquals(raised.get("respondBy").asString(), started.get("respondBy").asString());
+
+        String silent = "/api/requests/" + create(requester, "Started without a comment");
+        var moved = json.readTree(support.send("PATCH", silent + "/status", "{\"status\":\"IN_PROGRESS\"}").body());
+        assertFalse(moved.get("firstResponseAt").isNull());
+    }
+
+    @Test
+    void migrationGivesExistingRequestsANewWindowAndTheirFirstSupportResponse() {
+        String schema = "response_migration_" + UUID.randomUUID().toString().replace("-", "");
+        try {
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("9").load().migrate();
+            UUID requester = UUID.randomUUID();
+            UUID support = UUID.randomUUID();
+            String account = "INSERT INTO " + schema + ".login_accounts(id,username,password_hash,role) VALUES (?, ?, 'unused', ?)";
+            jdbc.update(account, requester, "requester", "REQUESTER");
+            jdbc.update(account, support, "support", "SUPPORT");
+            UUID started = UUID.randomUUID();
+            UUID answered = UUID.randomUUID();
+            String request = "INSERT INTO " + schema + ".service_requests(id,title,description,priority,created_at) "
+                    + "VALUES (?, 'Existing', 'Details', ?, '2026-01-01Z')";
+            jdbc.update(request, started, "HIGH");
+            jdbc.update(request, answered, "LOW");
+            jdbc.update("INSERT INTO " + schema + ".request_history(request_id,field,old_value,new_value,changed_at) "
+                    + "VALUES (?, 'STATUS', 'NEW', 'IN_PROGRESS', '2026-01-03Z')", started);
+            String comment = "INSERT INTO " + schema + ".request_comments(request_id,author_account_id,author_username,body,created_at) "
+                    + "VALUES (?, ?, 'unused', 'Details', ?::timestamptz)";
+            jdbc.update(comment, started, support, "2026-01-04Z");
+            jdbc.update(comment, answered, requester, "2026-01-02Z");
+            jdbc.update(comment, answered, support, "2026-01-05Z");
+
+            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
+
+            String migrated = "SELECT first_response_at = ?::timestamptz AND respond_by > now() + ?::interval - interval '1 minute' "
+                    + "AND respond_by <= now() + ?::interval FROM " + schema + ".service_requests WHERE id = ?";
+            assertTrue(jdbc.queryForObject(migrated, Boolean.class, "2026-01-03Z", "6 hours", "6 hours", started));
+            assertTrue(jdbc.queryForObject(migrated, Boolean.class, "2026-01-05Z", "72 hours", "72 hours", answered));
         } finally {
             jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
         }

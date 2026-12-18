@@ -130,3 +130,10 @@ FROM (VALUES
     JOIN sample_requests r ON r.n = c.n
     JOIN login_accounts a ON a.username = c.author
 ORDER BY r.created_at + c.after::interval;
+
+-- The app sets this when support first moves a request out of NEW or comments on it.
+UPDATE service_requests r SET first_response_at = LEAST(
+    (SELECT min(h.changed_at) FROM request_history h
+        WHERE h.request_id = r.id AND h.field = 'STATUS' AND h.old_value = 'NEW'),
+    (SELECT min(c.created_at) FROM request_comments c JOIN login_accounts a ON a.id = c.author_account_id
+        WHERE c.request_id = r.id AND a.role = 'SUPPORT'));

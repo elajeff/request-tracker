@@ -98,6 +98,10 @@ public class ServiceRequestService {
                     "Cannot change status from " + current.status() + " to " + status);
         }
         repository.updateStatus(id, status);
+        // Only support reaches this, see SecurityConfiguration.
+        if (current.status() == ServiceRequestStatus.NEW) {
+            repository.recordFirstResponse(id);
+        }
         recordChange(account, id, "STATUS", current.status().name(), status.name());
         return findVisible(account, id);
     }
@@ -153,9 +157,13 @@ public class ServiceRequestService {
         return new RequestCommentPage(items, rows.size() > limit ? Long.toString(items.getLast().id()) : null);
     }
 
+    @Transactional
     public RequestComment addComment(UUID id, String body) {
         Account account = currentAccount.required();
         findVisible(account, id);
+        if (account.support()) {
+            repository.recordFirstResponse(id);
+        }
         return repository.addComment(id, body.strip(), account.id(), account.username());
     }
 
