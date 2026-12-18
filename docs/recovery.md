@@ -99,7 +99,7 @@ If the cluster is gone, the dump is the only copy of the data, so keep it somewh
 
 1. Create a new cluster, load the images, and create the namespace and a database Secret as in [Running on Kubernetes](kubernetes.md). Run the namespace, Secret, Helm and restore commands against the new cluster. The password does not have to match the old one, because the dump carries no owners or grants.
 2. Install the chart with the same image tags as the backup. The backend creates an empty schema on its first start.
-3. Stop the backend, restore the dump over the empty schema, and start it again:
+3. Stop the backend, restore the dump over the empty schema, and start it again. A running backend raises overdue requests, so if you're going to compare the data (below), remove the script's last `k scale` line, run the query, and only then start the backend with `kubectl --context <new context> -n request-tracker scale deploy/request-tracker --replicas=1`:
 
 ```sh
 (
@@ -115,9 +115,9 @@ If the cluster is gone, the dump is the only copy of the data, so keep it somewh
 )
 ```
 
-On startup Flyway should report `No migration necessary`. The latest successful migration should match the backup (V10 for backups made by the current version).
+On startup Flyway should report `No migration necessary`. The latest successful migration should match the backup (V11 for backups made by the current version).
 
-To compare the application data, run this on the old database before the backup and on the new one after the restore. The two outputs should be identical. Omit the `request_comments` line for backups taken before V7.
+To compare the application data, run this on the old database before the backup and on the new one after the restore. The two outputs should be identical. Omit the `request_comments` line for backups taken before V7. Take the first output and the backup with the old backend stopped, because a running one raises overdue requests.
 
 ```sql
 select 'service_requests', count(*), md5(coalesce(string_agg(t::text, '|' order by t.id), '')) from service_requests t

@@ -22,7 +22,7 @@ You need a fork of this repository, a Vercel account and an empty PostgreSQL dat
 
 4. Deploy and open the site. The app creates its tables when it first starts.
 
-A changed variable only applies to new deployments, so redeploy after editing one. In production Vercel scales the container down after 5 minutes without traffic, and the next request waits for it to start again.
+A changed variable only applies to new deployments, so redeploy after editing one. In production Vercel scales the container down after 5 minutes without traffic, and the next request waits for it to start again. Overdue requests aren't raised while it's down.
 
 Unless the copy is a public demo, leave `DEMO_PASSWORD` unset and [create the first support account](authentication.md#creating-accounts) from your own machine, with the `SPRING_DATASOURCE_*` variables pointing at the same database.
 
@@ -36,7 +36,7 @@ To have an account of your own on the demo, [create it from the command line](au
 
 ## Data reset
 
-In demo mode the app resets its own data. It checks when it starts and on every `GET /api/session`, which the page calls when it opens. If there hasn't been a reset yet, or the last one was over an hour ago, it runs [`reset.sql`](../src/main/resources/demo/reset.sql) before answering. Nothing runs on a timer, so an idle demo isn't touched until the next visit or start.
+In demo mode the app resets its own data. It checks when it starts and on every `GET /api/session`, which the page calls when it opens. If there hasn't been a reset yet, or the last one was over an hour ago, it runs [`reset.sql`](../src/main/resources/demo/reset.sql) before answering. The reset doesn't run on a timer, so an idle demo isn't reset until the next visit or start.
 
 In one transaction the script deletes all requests, comments, history and staff, and every account except the two demo ones and the owner's. It then adds 10 sample requests with history and comments, 3 staff, and two more requester accounts that nobody can sign in to. People signed in to the accounts it keeps stay signed in, and anyone else is signed out. The time of the last reset is stored in the database, so a restart within the hour keeps the data.
 

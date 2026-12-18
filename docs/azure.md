@@ -39,7 +39,7 @@ az postgres flexible-server parameter set --resource-group request-tracker --ser
 
 The search index needs the `pg_trgm` extension, and Azure only lets a database create it once it's listed in `azure.extensions`, which the `parameter set` line does. On a server set up without it, run that line before [updating the image](#updating-and-your-own-builds).
 
-Then the app. It runs at most one replica and none when idle, and `--logs-destination none` means the environment doesn't store logs.
+Then the app. It runs at most one replica and none when idle (overdue requests are only raised while one is running), and `--logs-destination none` means the environment doesn't store logs.
 
 ```powershell
 az containerapp env create --resource-group request-tracker --name rt-env --location $region --logs-destination none

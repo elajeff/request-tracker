@@ -157,13 +157,9 @@ public class ServiceRequestService {
         return new RequestCommentPage(items, rows.size() > limit ? Long.toString(items.getLast().id()) : null);
     }
 
-    @Transactional
     public RequestComment addComment(UUID id, String body) {
         Account account = currentAccount.required();
         findVisible(account, id);
-        if (account.support()) {
-            repository.recordFirstResponse(id);
-        }
         return repository.addComment(id, body.strip(), account.id(), account.username());
     }
 

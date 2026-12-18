@@ -2,6 +2,9 @@
 -- transaction, after saving the demo accounts and putting DEMO_OWNER (may be empty) in demo.owner_name.
 -- Keeps demo-requester, demo-support, the DEMO_OWNER account and their sessions.
 
+-- Writes in progress finish first, so the history they add is deleted too.
+LOCK TABLE service_requests IN EXCLUSIVE MODE;
+
 DELETE FROM request_comments;
 DELETE FROM request_history;
 DELETE FROM service_requests;

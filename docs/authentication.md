@@ -2,7 +2,7 @@
 
 Login accounts and staff records are separate things. A staff record is just a name that requests can be assigned to; it cannot log in. There is no sign-up page and no default account.
 
-Usernames are 3-64 lowercase letters, digits, dots, underscores or hyphens, start with a letter or digit, and cannot be changed. Passwords are 12 characters or more (at most 72 bytes) and stored with BCrypt.
+Usernames are 3-64 lowercase letters, digits, dots, underscores or hyphens, start with a letter or digit, and cannot be changed. `system` is reserved, because the request history uses it for automatic changes. Passwords are 12 characters or more (at most 72 bytes) and stored with BCrypt.
 
 ## Permissions
 
