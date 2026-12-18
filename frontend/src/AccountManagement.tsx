@@ -51,6 +51,7 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState<Role>("REQUESTER");
+  const [newEmail, setNewEmail] = useState("");
 
   function create() {
     if (!USERNAME_PATTERN.test(newUsername)) {
@@ -72,11 +73,14 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
             username: newUsername,
             role: newRole,
             password: newPassword,
+            // Left out when empty: backends without account emails reject the field.
+            email: newEmail.trim() || undefined,
           }),
         }),
       );
       setNewUsername("");
       setNewPassword("");
+      setNewEmail("");
     }, "Account created.");
   }
 
@@ -147,6 +151,17 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
             <option value="SUPPORT">Support</option>
           </select>
         </label>
+        <label className="form-field">
+          <span>Email (optional)</span>
+          <input
+            type="email"
+            value={newEmail}
+            maxLength={254}
+            autoComplete="off"
+            disabled={disabled}
+            onChange={(event) => setNewEmail(event.target.value)}
+          />
+        </label>
         <button className="button button-secondary" disabled={disabled}>
           Create account
         </button>
@@ -214,6 +229,16 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
               )
             }
             resetPassword={(password) => resetPassword(account, password)}
+            saveEmail={(email) =>
+              void run(async () => {
+                show(
+                  await api<Account>(`/api/accounts/${account.username}/email`, {
+                    method: "PUT",
+                    body: JSON.stringify({ email }),
+                  }),
+                );
+              }, "Email saved.")
+            }
           />
         ))}
       </div>
@@ -253,6 +278,7 @@ function AccountRow({
   changeRole,
   toggle,
   resetPassword,
+  saveEmail,
 }: {
   account: Account;
   own: boolean;
@@ -260,9 +286,15 @@ function AccountRow({
   changeRole: (role: Role) => void;
   toggle: () => void;
   resetPassword: (password: string) => Promise<boolean>;
+  saveEmail: (email: string) => void;
 }) {
   const [role, setRole] = useState(account.role);
   const [password, setPassword] = useState("");
+  const [email, setEmail] = useState(account.email ?? "");
+  const emailUnchanged = email.trim() === (account.email ?? "");
+  function submitEmail() {
+    if (!disabled && !emailUnchanged) saveEmail(email.trim());
+  }
   return (
     <form
       className="account-record"
@@ -313,6 +345,32 @@ function AccountRow({
       )}
       {!account.locked && (
         <>
+          <label className="form-field">
+            <span>Email</span>
+            <input
+              type="email"
+              aria-label={`Email for ${account.username}`}
+              value={email}
+              maxLength={254}
+              autoComplete="off"
+              readOnly={disabled}
+              onChange={(event) => setEmail(event.target.value)}
+              onKeyDown={(event) => {
+                // Enter would otherwise submit the form, which resets the password.
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                submitEmail();
+              }}
+            />
+          </label>
+          <button
+            className="button button-secondary"
+            type="button"
+            aria-disabled={disabled || emailUnchanged}
+            onClick={submitEmail}
+          >
+            Save email
+          </button>
           <label className="form-field">
             <span>New password</span>
             <input

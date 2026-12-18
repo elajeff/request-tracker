@@ -33,7 +33,8 @@ public class AccountController {
 
     @PostMapping
     public ResponseEntity<Account> create(@RequestBody CreateRequest request) {
-        Account created = administration.create(request.username(), request.role(), request.password());
+        Account created = administration.create(request.username(), request.role(), request.password(),
+                request.email());
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
@@ -53,11 +54,18 @@ public class AccountController {
         return ResponseEntity.noContent().build();
     }
 
-    record CreateRequest(String username, String role, String password) {}
+    @PutMapping("/{username}/email")
+    public Account setEmail(@PathVariable String username, @RequestBody EmailRequest request) {
+        return administration.setEmail(username, request.email());
+    }
+
+    record CreateRequest(String username, String role, String password, String email) {}
 
     record EnabledRequest(@NotNull Boolean enabled) {}
 
     record RoleRequest(String role) {}
 
     record PasswordRequest(String password) {}
+
+    record EmailRequest(String email) {}
 }

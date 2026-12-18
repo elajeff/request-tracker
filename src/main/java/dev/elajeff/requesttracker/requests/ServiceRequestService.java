@@ -1,6 +1,7 @@
 package dev.elajeff.requesttracker.requests;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import dev.elajeff.requesttracker.PageLimit;
+import dev.elajeff.requesttracker.email.EmailOutbox;
 import dev.elajeff.requesttracker.security.Account;
 import dev.elajeff.requesttracker.security.CurrentAccount;
 import dev.elajeff.requesttracker.staff.StaffService;
@@ -21,11 +23,14 @@ public class ServiceRequestService {
     private final ServiceRequestRepository repository;
     private final StaffService staffService;
     private final CurrentAccount currentAccount;
+    private final EmailOutbox emails;
 
-    public ServiceRequestService(ServiceRequestRepository repository, StaffService staffService, CurrentAccount currentAccount) {
+    public ServiceRequestService(ServiceRequestRepository repository, StaffService staffService, CurrentAccount currentAccount,
+            EmailOutbox emails) {
         this.repository = repository;
         this.staffService = staffService;
         this.currentAccount = currentAccount;
+        this.emails = emails;
     }
 
     @Transactional
@@ -105,6 +110,8 @@ public class ServiceRequestService {
             repository.recordFirstResponse(id);
         }
         recordChange(account, id, "STATUS", current.status().name(), status.name());
+        emails.queueForOwner(id, account.id(), current.title(), "Support changed your request \"" + current.title()
+                + "\" to " + status.name().replace('_', ' ').toLowerCase(Locale.ROOT) + ".\n\nRequest ID: " + id);
         return findVisible(account, id);
     }
 
@@ -159,10 +166,14 @@ public class ServiceRequestService {
         return new RequestCommentPage(items, rows.size() > limit ? Long.toString(items.getLast().id()) : null);
     }
 
+    @Transactional
     public RequestComment addComment(UUID id, String body) {
         Account account = currentAccount.required();
-        findVisible(account, id);
-        return repository.addComment(id, body.strip(), account.id(), account.username());
+        ServiceRequest request = findVisible(account, id);
+        RequestComment comment = repository.addComment(id, body.strip(), account.id(), account.username());
+        emails.queueForOwner(id, account.id(), request.title(), "Support commented on your request \""
+                + request.title() + "\":\n\n" + comment.body() + "\n\nRequest ID: " + id);
+        return comment;
     }
 
     private static Long parseCursor(String cursor, String name) {
