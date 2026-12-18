@@ -22,11 +22,19 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/request_tracker
       SPRING_DATASOURCE_USERNAME: request_tracker
       SPRING_DATASOURCE_PASSWORD: request_tracker
+      SPRING_MAIL_HOST: mailpit
+      SPRING_MAIL_PORT: "1025"
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
+
+  # Catches the app's emails instead of delivering them; read them on http://127.0.0.1:8025.
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:8025:8025"
 
 volumes:
   postgres-data:

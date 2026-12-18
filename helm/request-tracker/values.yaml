@@ -2,6 +2,13 @@ backend:
   # Log API requests slower than this many milliseconds; 0 turns it off.
   slowRequestMillis: 0
   sessionCookieSecure: true
+  # Outgoing email; no host means none is queued or sent. existingSecret holds the username and password
+  # of a server that needs a login, which then has to support STARTTLS.
+  mail:
+    host: ""
+    port: 587
+    from: request-tracker@localhost
+    existingSecret: ""
   image:
     repository: request-tracker
     tag: local
