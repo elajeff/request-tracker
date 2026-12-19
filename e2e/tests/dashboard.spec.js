@@ -64,6 +64,25 @@ test('a save during the first history load shows up without refreshing the histo
   await expect(history.getByRole('listitem').first()).toHaveText(/priority.*Medium → High/s);
 });
 
+test('an open history shows the entry the escalation job wrote when a refresh finds the request urgent', async ({ page, request }) => {
+  const row = await seed(request, 'dashboard-history-urgent');
+  await loginUi(page);
+  const card = page.getByRole('article', { name: row.title, exact: true });
+  const history = card.getByRole('list', { name: `Change history for ${row.title}` });
+  await card.getByText('Change history', { exact: true }).click();
+  await expect(history.getByRole('listitem')).toHaveCount(1);
+  // The job needs hours to mark a request urgent, so the refresh and the new entry are stubbed.
+  await page.route(`**/api/requests/${row.id}/history?*`, async route => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const entry = { id: 1e9, field: 'URGENT', oldValue: 'No', newValue: 'Yes', changedAt: new Date().toISOString(), actorUsername: 'system' };
+    await route.fulfill({ response, json: { ...body, items: [entry, ...body.items] } });
+  });
+  await listFirst(page, [{ ...row, urgent: true }]);
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(history.getByRole('listitem').first()).toHaveText(/urgent.*No → Yes/s);
+});
+
 test('a status save that a refresh loaded first is counted once', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-status-refresh');
   await loginUi(page);
