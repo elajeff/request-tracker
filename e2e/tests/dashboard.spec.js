@@ -405,6 +405,27 @@ test('a new request goes below urgent ones, and support can list only urgent one
   await expect(page.getByRole('article', { name: `${token} third` })).toHaveCount(0);
 });
 
+test('Load more shows a request that turned urgent after the first page', async ({ page, request }) => {
+  const token = 'dashboard-turned-urgent';
+  const first = await seed(request, `${token} first`);
+  const later = await seed(request, `${token} later`);
+  const turned = { ...await seed(request, `${token} turned`), urgent: true };
+  // The job can't be made to run here, so the pages are stubbed.
+  await page.route('**/api/requests?*', async route => {
+    const query = new URL(route.request().url()).searchParams;
+    const items = query.has('urgent') ? [turned] : query.has('cursor') ? [later] : [first];
+    const response = await route.fetch({ url: route.request().url().replace(/[?&]cursor=[^&]*/, '') });
+    await route.fulfill({ response, json: { ...await response.json(), items, nextCursor: query.has('cursor') ? null : 'more' } });
+  });
+  await loginUi(page);
+  const titles = page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
+  await expect(titles).toHaveText([first.title]);
+
+  await page.getByRole('button', { name: 'Load more requests' }).click();
+
+  await expect(titles).toHaveText([turned.title, first.title, later.title]);
+});
+
 test('a new request is not placed above urgent ones still to load, and a new filter holds Load more', async ({ page, request }) => {
   const token = 'dashboard-urgent-pages';
   const urgent = { ...await seed(request, `${token} urgent`), urgent: true };

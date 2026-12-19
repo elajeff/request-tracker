@@ -92,21 +92,37 @@ export function useRequestQueue(
       setLoading(true);
       setError("");
       try {
-        const load = (cursor: string | null) =>
-          api<RequestQueuePage>(queuePath(filters, cursor), {
-            signal: controller.signal,
-          });
+        const load = (path: string) =>
+          api<RequestQueuePage>(path, { signal: controller.signal });
+        // Once the cursor is past the urgent requests, one that turns urgent
+        // sorts before it, so Load more asks for the urgent ones again.
+        const loadBoth = () =>
+          Promise.all([
+            load(queuePath(filters, after)),
+            after && allUrgentLoaded.current
+              ? load(queuePath({ ...filters, urgency: "urgent" }, null))
+              : null,
+          ]);
         let startedAt = revision.current;
-        let page = await load(after);
+        let [page, urgentPage] = await loadBoth();
         // Fetch the same page again if the user edited something meanwhile.
         while (!controller.signal.aborted && startedAt !== revision.current) {
           startedAt = revision.current;
-          page = await load(after);
+          [page, urgentPage] = await loadBoth();
         }
         if (controller.signal.aborted) return;
-        setRequests((previous) =>
-          uniqueById(after ? [...previous, ...page.items] : page.items),
-        );
+        setRequests((previous) => {
+          if (!after) return page.items;
+          const loaded = new Set(previous.map((item) => item.id));
+          const turnedUrgent =
+            urgentPage?.items.filter((item) => !loaded.has(item.id)) ?? [];
+          return uniqueById([
+            ...previous.filter((item) => item.urgent),
+            ...turnedUrgent,
+            ...previous.filter((item) => !item.urgent),
+            ...page.items,
+          ]);
+        });
         setCounts(page.counts);
         setCursor(page.nextCursor);
         // Urgent requests come first, so one that isn't urgent is past them all.
