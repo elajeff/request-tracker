@@ -116,6 +116,14 @@ jobs:
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,scope=frontend,mode=max
 
+      - name: Build demo image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile.vercel
+          cache-from: type=gha,scope=demo
+          cache-to: type=gha,scope=demo,mode=max
+
       - name: Set up Helm
         uses: azure/setup-helm@v5.0.1
         with:
