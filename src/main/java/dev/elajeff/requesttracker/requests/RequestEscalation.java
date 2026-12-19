@@ -20,6 +20,9 @@ import dev.elajeff.requesttracker.security.AccountAdministration;
 // Account commands start without a web server and shouldn't change requests.
 @ConditionalOnWebApplication
 public class RequestEscalation {
+    // Keeps the locks short when a backlog has built up. The rest wait for the next run.
+    private static final int REQUESTS_PER_RUN = 100;
+
     private final ServiceRequestRepository repository;
     private final AtomicInteger urgentRequests;
 
@@ -31,7 +34,7 @@ public class RequestEscalation {
     @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
     @Transactional
     public void escalateOverdue() {
-        for (ServiceRequest request : repository.findOverdueForUpdate()) {
+        for (ServiceRequest request : repository.findOverdueForUpdate(REQUESTS_PER_RUN)) {
             if (request.priority() == ServiceRequestPriority.HIGH) {
                 repository.markUrgent(request.id());
                 repository.recordChange(request.id(), "URGENT", "No", "Yes",
