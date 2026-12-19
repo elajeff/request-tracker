@@ -76,13 +76,13 @@ public class ServiceRequestRepository {
 
     /**
      * Requests past their respond-by time without a first response, locked until commit. Status is checked too
-     * because backends from before V10 don't set first_response_at.
+     * because backends from before V10 don't set first_response_at. The longest overdue come first.
      */
-    public List<ServiceRequest> findOverdueForUpdate() {
+    public List<ServiceRequest> findOverdueForUpdate(int limit) {
         return jdbc.query(SELECT_REQUEST + """
                 WHERE r.status = 'NEW' AND r.first_response_at IS NULL AND r.respond_by < now() AND NOT r.urgent
-                FOR UPDATE OF r SKIP LOCKED
-                """, ROW_MAPPER);
+                ORDER BY r.respond_by LIMIT ? FOR UPDATE OF r SKIP LOCKED
+                """, ROW_MAPPER, limit);
     }
 
     public void markUrgent(UUID id) {

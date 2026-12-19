@@ -22,5 +22,5 @@ Unanswered requests have to be raised even when nobody has the dashboard open, a
 - The recipient and text are stored when the change is made. Changing or removing the address later doesn't affect queued emails.
 - Escalation is up to about a minute late, and nothing is raised while no backend is running.
 - Respond-by times count calendar hours, with no working hours or holidays.
-- The overdue query has no index of its own, and one run raises everything overdue in a single transaction.
+- The overdue query has no index of its own. One run raises at most 100 requests in a single transaction, longest overdue first, so a larger backlog takes several minutes to clear.
 - Emails that are given up stay in the table until [retried by hand](../email.md#how-sending-works).

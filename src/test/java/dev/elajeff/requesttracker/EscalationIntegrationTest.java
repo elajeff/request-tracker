@@ -159,6 +159,23 @@ class EscalationIntegrationTest extends RequestApiTest {
     }
 
     @Test
+    void oneRunRaisesAtMostAHundredRequests() {
+        String title = "Backlog " + UUID.randomUUID();
+        // Rolled back, so the scheduled job never sees these rows.
+        transactions.executeWithoutResult(status -> {
+            jdbc.update("INSERT INTO service_requests (id, title, description, priority) "
+                    + "SELECT gen_random_uuid(), ?, 'Details', 'LOW' FROM generate_series(1, 101)", title);
+            jdbc.update("UPDATE service_requests SET respond_by = '2000-01-01Z' WHERE title = ?", title);
+
+            escalation.escalateOverdue();
+
+            assertEquals(100, jdbc.queryForObject(
+                    "SELECT count(*) FROM service_requests WHERE title = ? AND priority = 'MEDIUM'", Integer.class, title));
+            status.setRollbackOnly();
+        });
+    }
+
+    @Test
     void escalationRunsAtStartupAndThenEveryMinute(@Autowired ScheduledTaskHolder scheduled) {
         var job = scheduled.getScheduledTasks().stream().map(ScheduledTask::getTask)
                 .filter(task -> task.toString().endsWith("RequestEscalation.escalateOverdue")).findFirst().orElseThrow();
