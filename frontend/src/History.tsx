@@ -29,7 +29,7 @@ export function History({
     if (lock.current) reloadAfterLoad.current = true;
     else if (loaded) void load();
   });
-  // These are the fields that write history entries.
+  // These are the fields that write history entries. The escalation job sets urgent.
   useEffect(() => {
     reload();
   }, [
@@ -38,6 +38,7 @@ export function History({
     request.status,
     request.priority,
     request.assigneeId,
+    request.urgent,
   ]);
   async function load(append = false) {
     if (lock.current) return;
