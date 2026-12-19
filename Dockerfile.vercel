@@ -20,15 +20,20 @@ COPY src/ src/
 # Spring Boot serves static/ from the classpath, so the jar carries the frontend and no nginx is needed.
 COPY --from=frontend /app/dist/ src/main/resources/static/
 RUN ./mvnw --batch-mode --no-transfer-progress package -DskipTests
+# Class data sharing can't read classes from nested jars, so unpack the jar.
+RUN cp target/request-tracker.jar app.jar && java -Djarmode=tools -jar app.jar extract --destination extracted
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
 
 RUN useradd --system --uid 10001 --create-home appuser
-COPY --from=build --chown=appuser:appuser /workspace/target/request-tracker.jar /app/app.jar
+COPY --from=build --chown=appuser:appuser /workspace/extracted/ /app/
+# A training run for a shorter cold start: it starts the application, saves the loaded classes and exits.
+# There is no database here, so Flyway is off.
+RUN java -XX:ArchiveClassesAtExit=app.jsa -Dspring.context.exit=onRefresh -Dspring.flyway.enabled=false -jar app.jar
 
 # Without nginx in front, every exposed endpoint is public, so leave Prometheus out.
 ENV MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health
 USER 10001:10001
 EXPOSE 8080
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-XX:SharedArchiveFile=/app/app.jsa", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/app.jar"]
