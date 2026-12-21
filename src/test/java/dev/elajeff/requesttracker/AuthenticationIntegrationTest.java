@@ -112,6 +112,7 @@ class AuthenticationIntegrationTest extends RequestApiTest {
         // The frontend build is only on the classpath in the Dockerfile.vercel image, so open page paths are 404 here.
         for (String path : List.of("/", "/assets/missing.js")) {
             assertEquals(404, anonymous.send("GET", path, null).statusCode());
+            assertEquals(404, raw(anonymous, "HEAD", path, null, null).statusCode());
         }
         assertEquals(401, anonymous.send("GET", "/missing", null).statusCode());
     }

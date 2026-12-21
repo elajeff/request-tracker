@@ -25,6 +25,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
 public class SecurityConfiguration {
+    private static final String[] PAGE_FILES = {
+            "/", "/index.html", "/assets/**", "/favicon.ico", "/apple-touch-icon.png"};
+
     @Bean
     PasswordEncoder passwordEncoder() {
         return PasswordEncoderFactories.createDelegatingPasswordEncoder();
@@ -51,8 +54,9 @@ public class SecurityConfiguration {
                         "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness",
                         "/actuator/prometheus", "/api/session").permitAll()
                 // The page and its files, which Spring serves only in the Dockerfile.vercel image.
-                .requestMatchers(HttpMethod.GET,
-                        "/", "/index.html", "/assets/**", "/favicon.ico", "/apple-touch-icon.png").permitAll()
+                .requestMatchers(HttpMethod.GET, PAGE_FILES).permitAll()
+                // Uptime checks and link previews ask with HEAD.
+                .requestMatchers(HttpMethod.HEAD, PAGE_FILES).permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/session/login").permitAll()
                 .requestMatchers("/api/staff/**", "/api/accounts/**").hasRole("SUPPORT")
                 .requestMatchers(HttpMethod.PATCH, "/api/requests/**").hasRole("SUPPORT")
