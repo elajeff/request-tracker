@@ -18,9 +18,9 @@ Everyone shares the same data. If the last reset was over an hour ago when someo
 
 ## What it does
 
-- Create, edit, search and filter requests, with status (New, In progress, Resolved) and priority.
+- Create, edit, search and filter requests, with status (New, In progress, Resolved) and priority. Each one is a short row in the queue that opens in place.
 - Two roles. Requesters see only their own requests. Support sees everything, manages the staff list and accounts, and assigns work.
-- Every change is recorded in a per-request history.
+- Comments on each request, and a history of every change.
 - Cursor pagination for requests, staff and history.
 - Session login with CSRF protection.
 

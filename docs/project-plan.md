@@ -1,6 +1,6 @@
 # Roadmap
 
-The goal is a small support-request app, plus the testing, deployment and operations work around it, all running locally on free tools with synthetic data.
+The goal is a small support-request app, plus the testing, deployment and operations work around it, all on free tools with synthetic data.
 
 ## Done
 
@@ -19,16 +19,16 @@ The goal is a small support-request app, plus the testing, deployment and operat
 - A rewrite of the preview controller, tested through the full lifecycle on kind.
 - An accounts page for support users: create, disable and enable accounts, change roles and reset passwords, without the command line.
 - Backend and frontend cleanup: errors that carry their message, one layer of role checks, the request queue, staff list and account list loaded through hooks, ESLint in CI, shorter dashboard text.
-- Four source releases: [v0.1.0](https://github.com/elajeff/request-tracker/releases/tag/v0.1.0), [v0.2.0](https://github.com/elajeff/request-tracker/releases/tag/v0.2.0), [v0.3.0](https://github.com/elajeff/request-tracker/releases/tag/v0.3.0) and [v0.4.0](https://github.com/elajeff/request-tracker/releases/tag/v0.4.0). The database migration number (V6) is separate from the release version.
-
-## Next
-
-- Nothing planned right now; see Later.
+- Comments on requests.
+- Respond-by times that raise the priority of unanswered requests, up to urgent.
+- Email to requesters when support comments or changes the status, sent from an outbox table.
+- A public demo on Vercel and Neon that resets its own data, and a copy on Azure Container Apps.
+- A container image published to GitHub's registry.
+- [Source releases](https://github.com/elajeff/request-tracker/releases). Database migration numbers are separate from release versions.
 
 ## Later
 
-- Request comments.
-- Published images and a clean-machine install check.
+- A clean-machine install check for the published image.
 - RKE2 and further security exercises.
 
 ## How changes are made
