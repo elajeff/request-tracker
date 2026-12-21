@@ -62,6 +62,21 @@ test('invalidated server session clears private content and permits a fresh logi
   await expect(page.getByText('API unavailable', { exact: true })).toHaveCount(0);
 });
 
+test('the sign-in page says when the backend is slow to answer', async ({ page }) => {
+  let answer;
+  const held = new Promise(resolve => { answer = resolve; });
+  await page.route('**/api/session', async route => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/');
+  await expect(page.getByText(/^Still connecting/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeDisabled();
+  answer();
+  await expect(page.getByText('Enter your username and password.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
+});
+
 test('the public route does not expose actuator endpoints', async ({ request }) => {
   for (const path of ['/actuator/health', '/actuator/prometheus']) {
     expect((await request.get(path)).status(), path).toBe(404);

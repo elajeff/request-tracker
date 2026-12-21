@@ -14,7 +14,7 @@ The screenshot uses made-up example data.
 
 Click **Try as requester** or **Try as support** on the sign-in page.
 
-Everyone shares the same data. If the last reset was over an hour ago when someone opens the page or the app starts, the app puts the data back to a small sample set. The reset doesn't run on a timer, so an idle demo isn't reset until then. The demo runs on free plans and shuts down when idle, so the first page load after a quiet spell can take some seconds.
+Everyone shares the same data. If the last reset was over an hour ago when someone opens the page or the app starts, the app puts the data back to a small sample set. The reset doesn't run on a timer, so an idle demo isn't reset until then. The demo runs on free plans and shuts down when idle, so after a quiet spell the sign-in page has to wait some seconds for the backend to start.
 
 ## What it does
 
@@ -96,7 +96,7 @@ Backend tests read `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SP
 
 Docker Compose runs PostgreSQL and the backend for local development; the dashboard runs through the Vite dev server. On Kubernetes (kind and k3s) the Helm chart deploys all three pieces, with nginx serving the dashboard. The chart has a normal mode and a delivery mode where Argo Rollouts promotes a new backend in steps (25%, 50%, 100%). Prometheus checks the error rate and latency at the 25% and 50% steps, and a bad release is aborted and rolled back automatically.
 
-The live demo doesn't use Kubernetes. `Dockerfile.vercel` builds the dashboard into the backend jar, so a single image on Vercel serves both, with the database on Neon. To deploy your own copy, see [the public demo guide](docs/demo.md). The same image is published to GitHub's container registry and also [runs on Azure Container Apps](docs/azure.md).
+The live demo doesn't use Kubernetes. Vercel serves the dashboard as static files and runs the backend from `Dockerfile.vercel`, with the database on Neon. To deploy your own copy, see [the public demo guide](docs/demo.md). The same image, which has the dashboard built in, is published to GitHub's container registry and also [runs on Azure Container Apps](docs/azure.md).
 
 - [Kubernetes setup](docs/kubernetes.md)
 - [Canary delivery](docs/canary-delivery.md)
