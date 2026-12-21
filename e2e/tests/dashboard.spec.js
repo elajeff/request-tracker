@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, loginApi, loginUi, csrfHeaders } from './auth.js';
+import { api, expand, loginApi, loginUi, csrfHeaders } from './auth.js';
 
 async function seed(request, title) {
   await loginApi(request);
@@ -10,6 +10,7 @@ test('queue loading, failed refresh and delayed search preserve newer state and 
   const row = await seed(request, 'dashboard-race original');
   await loginUi(page);
   const card = page.getByRole('article', { name: row.title, exact: true });
+  await expand(card);
   await card.getByRole('button', { name: `Edit details for ${row.title}` }).click();
   await card.getByRole('textbox', { name: 'Title', exact: true }).fill('Unsaved title');
   await page.route('**/api/requests?*', route => route.fulfill({ status: 503, json: { detail: 'Queue unavailable' } }));
@@ -42,6 +43,24 @@ test('queue loading, failed refresh and delayed search preserve newer state and 
   await expect(card).toHaveCount(0);
 });
 
+test('a request opens from the keyboard and keeps an unsaved edit while closed', async ({ page, request }) => {
+  const row = await seed(request, 'dashboard-expand');
+  await loginUi(page);
+  const card = page.getByRole('article', { name: row.title, exact: true });
+  const edit = card.getByRole('button', { name: `Edit details for ${row.title}` });
+  const title = card.getByRole('textbox', { name: 'Title', exact: true });
+  const summary = card.locator('.request-summary');
+  await expect(summary).toBeVisible();
+  await expect(edit).toBeHidden();
+  await summary.press('Enter');
+  await edit.click();
+  await title.fill('Unsaved title');
+  await summary.press('Enter');
+  await expect(title).toBeHidden();
+  await summary.press('Enter');
+  await expect(title).toHaveValue('Unsaved title');
+});
+
 test('a save during the first history load shows up without refreshing the history', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-history-race');
   await loginUi(page);
@@ -54,6 +73,7 @@ test('a save during the first history load shows up without refreshing the histo
     await held;
     await route.fulfill({ response }).catch(() => {});
   }, { times: 1 });
+  await expand(card);
   await card.getByText('Change history', { exact: true }).click();
   await captured;
   await card.getByRole('combobox', { name: `Priority for ${row.title}` }).selectOption('HIGH');
@@ -69,6 +89,7 @@ test('an open history shows the entry the escalation job wrote when a refresh fi
   await loginUi(page);
   const card = page.getByRole('article', { name: row.title, exact: true });
   const history = card.getByRole('list', { name: `Change history for ${row.title}` });
+  await expand(card);
   await card.getByText('Change history', { exact: true }).click();
   await expect(history.getByRole('listitem')).toHaveCount(1);
   // The job needs hours to mark a request urgent, so the refresh and the new entry are stubbed.
@@ -87,6 +108,7 @@ test('a status save that a refresh loaded first is counted once', async ({ page,
   const row = await seed(request, 'dashboard-status-refresh');
   await loginUi(page);
   const card = page.getByRole('article', { name: row.title, exact: true });
+  await expand(card);
   await card.getByRole('combobox', { name: `Status for ${row.title}` }).selectOption('IN_PROGRESS');
   const { promise: held, resolve: release } = Promise.withResolvers();
   const { promise: captured, resolve: capture } = Promise.withResolvers();
@@ -140,6 +162,7 @@ test('request validation, forbidden and not-found errors retain drafts for manua
   const row = await seed(request, 'dashboard-errors');
   await loginUi(page);
   const card = page.getByRole('article', { name: row.title, exact: true });
+  await expand(card);
   await card.getByRole('button', { name: `Edit details for ${row.title}` }).click();
   const title = card.getByRole('textbox', { name: 'Title', exact: true });
   await title.fill('   ');
@@ -215,6 +238,7 @@ test('dashboard desktop and narrow layouts retain labels and keyboard focus', as
   const card = page.getByRole('article', { name: row.title, exact: true });
   await expect(card).toBeVisible();
   await expect(card).toContainText('Requested by e2e-support');
+  await expand(card);
   await card.getByRole('button', { name: `Edit details for ${row.title}` }).click();
   await expect(card.getByRole('textbox', { name: 'Title', exact: true })).toBeFocused();
   await card.getByRole('button', { name: 'Cancel', exact: true }).click();
@@ -311,6 +335,7 @@ test('assignment filters retain known staff beyond the first directory page', as
   await loginUi(page);
   await page.getByRole('searchbox', { name: 'Search requests' }).fill(row.title);
   const card = page.getByRole('article', { name: row.title, exact: true });
+  await expand(card);
   await card.getByRole('combobox', { name: `Assigned staff for ${row.title}` }).selectOption('');
   await card.getByRole('button', { name: 'Save assignment' }).click();
   await expect(card).toContainText('Assigned staff: Unassigned');
@@ -352,6 +377,7 @@ test('a waiting request shows its respond-by time and urgency until support answ
 
   await loginUi(page, 'REQUESTER');
   await expect(page.getByRole('combobox', { name: 'Filter by urgency' })).toHaveCount(0);
+  await expand(commented);
   await commented.getByText('Comments', { exact: true }).click();
   await comment('Any news?');
   await expect(urgent(commented)).toBeVisible();
@@ -362,17 +388,20 @@ test('a waiting request shows its respond-by time and urgency until support answ
   await page.getByRole('button', { name: 'Sign out' }).click();
 
   await loginUi(page);
+  await expand(commented);
   await commented.getByText('Comments', { exact: true }).click();
   await comment('Looking into it');
   await expect(urgent(commented)).toHaveCount(0);
   await expect(respondBy(commented)).toHaveCount(0);
 
   const before = await respondBy(raised).textContent();
+  await expand(raised);
   await raised.getByRole('combobox', { name: /^Priority for / }).selectOption('HIGH');
   await raised.getByRole('button', { name: /^Save priority for / }).click();
   await expect(urgent(raised)).toHaveCount(0);
   await expect(respondBy(raised)).not.toHaveText(before);
 
+  await expand(started);
   await started.getByRole('combobox', { name: /^Status for / }).selectOption('IN_PROGRESS');
   await started.getByRole('button', { name: /^Save status for / }).click();
   await expect(urgent(started)).toHaveCount(0);

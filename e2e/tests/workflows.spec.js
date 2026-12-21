@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, loginApi, loginUi, mutate } from './auth.js';
+import { api, expand, loginApi, loginUi, mutate } from './auth.js';
 
 const cards = page => page.getByRole('region', { name: 'Request queue' }).getByRole('article');
 const card = (page, title) => page.getByRole('article', { name: title, exact: true });
@@ -51,6 +51,7 @@ test('create and edit a request, then reload its saved details', async ({ page, 
   await search(page, 'e2e-create');
   const created = await create(page, 'e2e-create initial', 'Original description');
   const original = card(page, created.title);
+  await expand(original);
   await original.getByRole('button', { name: `Edit details for ${created.title}` }).click();
   await original.getByRole('textbox', { name: 'Title', exact: true }).fill('e2e-create edited');
   await original.getByRole('textbox', { name: 'Description', exact: true }).fill('Saved description');
@@ -78,12 +79,14 @@ test('create staff, assign and unassign requests, and filter the queue', async (
     () => page.getByRole('button', { name: 'Create staff', exact: true }).click());
   expect(person).toMatchObject({ name: 'E2E assignment staff', active: true });
   const assignedCard = card(page, assigned.title);
+  await expand(assignedCard);
   await assignedCard.getByRole('combobox', { name: `Assigned staff for ${assigned.title}` }).selectOption(person.id);
   await mutate(page, 'PATCH', `/api/requests/${assigned.id}/assignment`,
     () => assignedCard.getByRole('button', { name: 'Save assignment' }).click());
 
   await page.reload();
   await search(page, 'e2e-assignment');
+  await expand(assignedCard);
   await expect(assignedCard.getByRole('combobox', { name: `Assigned staff for ${assigned.title}` })).toHaveValue(person.id);
   expect(await api(request, 'GET', `/api/requests/${assigned.id}`)).toMatchObject({
     assigneeId: person.id, assignee: person.name,
@@ -94,6 +97,7 @@ test('create staff, assign and unassign requests, and filter the queue', async (
   await expect(titles(page)).toHaveText([waiting.title]);
 
   await filter(page, '');
+  await expand(assignedCard);
   await assignedCard.getByRole('combobox', { name: `Assigned staff for ${assigned.title}` }).selectOption('');
   await mutate(page, 'PATCH', `/api/requests/${assigned.id}/assignment`,
     () => assignedCard.getByRole('button', { name: 'Save assignment' }).click());
@@ -107,6 +111,7 @@ test('status and priority changes persist with before/after history', async ({ p
   await search(page, 'e2e-history');
   const created = await create(page, 'e2e-history changes');
   const item = card(page, created.title);
+  await expand(item);
   await item.getByText('Change history', { exact: true }).click();
   const openHistory = item.getByRole('list', { name: `Change history for ${created.title}` });
   await expect(openHistory.getByRole('listitem')).toHaveCount(1);
@@ -120,6 +125,7 @@ test('status and priority changes persist with before/after history', async ({ p
   await expect(item.getByRole('button', { name: `Save status for ${created.title}` })).toBeVisible();
   await page.reload();
   await search(page, 'e2e-history');
+  await expand(item);
   await expect(item.getByRole('combobox', { name: `Status for ${created.title}` })).toHaveValue('NEW');
   await expect(item.getByRole('button', { name: `Save status for ${created.title}` })).toHaveCount(0);
   expect(await api(request, 'GET', `/api/requests/${created.id}`)).toMatchObject({ status: 'NEW', priority: 'HIGH' });
@@ -134,6 +140,7 @@ test('status and priority changes persist with before/after history', async ({ p
   }
   await page.reload();
   await search(page, 'e2e-history');
+  await expand(item);
   await expect(item.getByRole('combobox', { name: `Status for ${created.title}` })).toBeDisabled();
   await expect(item.getByRole('combobox', { name: `Priority for ${created.title}` })).toHaveValue('HIGH');
   await item.getByText('Change history', { exact: true }).click();
@@ -153,6 +160,7 @@ test('a comment added from the card is listed with its author and kept after a r
   await search(page, 'e2e-comment');
   const created = await create(page, 'e2e-comment thread');
   const item = card(page, created.title);
+  await expand(item);
   await item.getByText('Comments', { exact: true }).click();
   const comments = item.getByRole('list', { name: `Comments on ${created.title}` });
   await expect(item.getByText('No comments yet.')).toBeVisible();
@@ -164,6 +172,7 @@ test('a comment added from the card is listed with its author and kept after a r
   await expect(item.getByRole('textbox', { name: 'New comment' })).toHaveValue('');
   await page.reload();
   await search(page, 'e2e-comment');
+  await expand(item);
   await item.getByText('Comments', { exact: true }).click();
   await expect(comments.getByRole('listitem')).toHaveText(/Called the requester back/);
 });
@@ -172,6 +181,7 @@ test('refreshing comments shows new replies and keeps a comment posted during th
   await search(page, 'e2e-comment-refresh');
   const created = await create(page, 'e2e-comment-refresh thread');
   const item = card(page, created.title);
+  await expand(item);
   const path = `/api/requests/${created.id}/comments`;
   await api(request, 'POST', path, { body: 'Initial comment' });
   await item.getByText('Comments', { exact: true }).click();
@@ -205,6 +215,7 @@ test('a comment whose save returns late is listed below a newer comment loaded b
   await search(page, 'e2e-comment-late');
   const created = await create(page, 'e2e-comment-late thread');
   const item = card(page, created.title);
+  await expand(item);
   const path = `/api/requests/${created.id}/comments`;
   await item.getByText('Comments', { exact: true }).click();
   const comments = item.getByRole('list', { name: `Comments on ${created.title}` })
@@ -283,6 +294,7 @@ test('search and staff filters paginate queue and history without shifts or dupl
     : `${entry.oldValue ?? 'Unassigned'} → ${entry.newValue ?? 'Unassigned'}`);
   expect(before.items).toHaveLength(28);
   const item = card(page, oldest.title);
+  await expand(item);
   await item.getByText('Change history', { exact: true }).click();
   const history = item.getByRole('list', { name: `Change history for ${oldest.title}` });
   await expect(historyValues(history)).toHaveText(values.slice(0, 25));

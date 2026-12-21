@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { api, csrfHeaders, loginApi, loginUi, mutate } from './auth.js';
+import { api, csrfHeaders, expand, loginApi, loginUi, mutate } from './auth.js';
 
 const directory = page => page.getByRole('form', { name: /^Staff / });
 const staffRow = (page, person) => page.getByRole('form', { name: `Staff ${person.name}`, exact: true });
@@ -17,7 +17,7 @@ test('staff lifecycle keeps assignments, history and reloads consistent', async 
   await loginUi(page);
   await page.getByRole('searchbox', { name: 'Search requests' }).fill(prefix);
   const card = page.getByRole('article', { name: prefix, exact: true });
-  await expect(card).toBeVisible();
+  await expand(card);
   await open(page);
   await page.getByRole('textbox', { name: 'Staff name', exact: true }).fill(prefix);
   const person = await mutate(page, 'POST', '/api/staff', () => page.getByRole('button', { name: 'Create staff', exact: true }).click());
@@ -31,8 +31,9 @@ test('staff lifecycle keeps assignments, history and reloads consistent', async 
   person.name = renamed;
   row = staffRow(page, person);
   await expect(card).toContainText(`Assigned staff: ${renamed}`);
-  const pending = page.getByRole('article', { name: waiting.title, exact: true })
-    .getByRole('combobox', { name: `Assigned staff for ${waiting.title}` });
+  const waitingCard = page.getByRole('article', { name: waiting.title, exact: true });
+  await expand(waitingCard);
+  const pending = waitingCard.getByRole('combobox', { name: `Assigned staff for ${waiting.title}` });
   await pending.selectOption(person.id);
   await mutate(page, 'PATCH', `/api/staff/${person.id}/active`, () => row.getByRole('button', { name: 'Deactivate', exact: true }).click());
   await expect(row).toContainText('Inactive');

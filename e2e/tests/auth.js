@@ -34,6 +34,8 @@ export async function api(request, method, path, data) {
   return response.json();
 }
 
+export const expand = card => card.getByRole('heading', { level: 3 }).click();
+
 export async function mutate(page, method, path, action, status = method === 'POST' ? 201 : 200) {
   const [response] = await Promise.all([
     page.waitForResponse(r => new URL(r.url()).pathname === path

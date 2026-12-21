@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { loginApi, loginUi, csrfHeaders } from './auth.js';
+import { expand, loginApi, loginUi, csrfHeaders } from './auth.js';
 
 test('requester owns persisted details and history while support alone manages the request', async ({ page, request }) => {
   await loginApi(request);
@@ -19,6 +19,7 @@ test('requester owns persisted details and history while support alone manages t
   const card = page.getByRole('article', { name: created.title, exact: true });
   await expect(card).toContainText('Requester details');
   await expect(card).not.toContainText('Requested by');
+  await expand(card);
   await expect(card.getByRole('combobox')).toHaveCount(0);
   await card.getByRole('button', { name: `Edit details for ${created.title}` }).click();
   await card.getByRole('textbox', { name: 'Description', exact: true }).fill('Edited requester details');
@@ -26,6 +27,7 @@ test('requester owns persisted details and history while support alone manages t
   await expect(card).toContainText('Edited requester details');
   await page.reload();
   await expect(card).toContainText('Edited requester details');
+  await expand(card);
   const updated = await request.patch(`/api/requests/${created.id}/status`, {
     headers: await csrfHeaders(request), data: { status: 'IN_PROGRESS' },
   });
@@ -100,6 +102,7 @@ test('requester keeps an open edit form when support moves the request on', asyn
   ]);
   const created = await createdResponse.json();
   const card = page.getByRole('article', { name: created.title, exact: true });
+  await expand(card);
   await card.getByRole('button', { name: `Edit details for ${created.title}` }).click();
   await card.getByRole('textbox', { name: 'Description', exact: true }).fill('Text typed before the status changed');
   const moved = await request.patch(`/api/requests/${created.id}/status`, {
