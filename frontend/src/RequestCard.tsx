@@ -203,7 +203,9 @@ export function RequestCard({
           !request.firstResponseAt &&
           request.respondBy && (
             <span>
-              Respond by{" "}
+              {new Date(request.respondBy) < new Date()
+                ? "Response was due"
+                : "Respond by"}{" "}
               {new Date(request.respondBy).toLocaleString(undefined, {
                 dateStyle: "medium",
                 timeStyle: "short",
