@@ -2,11 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api, SessionView } from "./types";
 import { errorMessage } from "./helpers";
 
+const CONNECTING = "Connecting…";
+const STILL_CONNECTING =
+  "Still connecting. If the server was idle, it can take about 15 seconds to start.";
 const CONNECT_FAILED = "Could not connect. Use Retry connection.";
 
 export function useSession() {
   const [session, setSession] = useState<SessionView | null>(null);
-  const [notice, setNotice] = useState("Connecting…");
+  const [notice, setNotice] = useState(CONNECTING);
   // Bumped when the session ends. The dashboard is keyed on it so private state is
   // dropped, and responses started under an older session are ignored.
   const [generation, setGeneration] = useState(0);
@@ -39,7 +42,7 @@ export function useSession() {
       current.current = loaded;
       setSession(loaded);
       setNotice((previous) =>
-        previous === "Connecting…" || previous === CONNECT_FAILED
+        [CONNECTING, STILL_CONNECTING, CONNECT_FAILED].includes(previous)
           ? "Enter your username and password."
           : previous,
       );
@@ -100,6 +103,14 @@ export function useSession() {
     // refresh only sets state after the response arrives; the rule cannot see past the await.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
+    const timer = window.setTimeout(
+      () =>
+        setNotice((previous) =>
+          previous === CONNECTING ? STILL_CONNECTING : previous,
+        ),
+      2000,
+    );
+    return () => window.clearTimeout(timer);
   }, [refresh]);
   return {
     session,

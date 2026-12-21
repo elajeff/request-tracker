@@ -1,13 +1,13 @@
 # Public demo
 
-The [live demo](https://request-tracker-iota.vercel.app) runs on Vercel's free Hobby plan with a Neon Postgres database. `Dockerfile.vercel` builds the dashboard into the Spring Boot jar, so one image serves both the page and the API, with no nginx in front. The image build also starts the application once and saves the loaded classes ([class data sharing](https://docs.spring.io/spring-boot/reference/packaging/class-data-sharing.html)), which shortens a cold start. Of the actuator endpoints, only health is exposed. No mail server is configured, so it queues and sends no [email](email.md).
+The [live demo](https://request-tracker-iota.vercel.app) runs on Vercel's free Hobby plan with a Neon Postgres database. [`vercel.json`](../vercel.json) splits it in two on one address: Vercel serves the dashboard as static files, and `/api` and `/actuator` go to a container built from `Dockerfile.vercel`. The sign-in page therefore opens while the container is still starting. That image also has the dashboard built into the Spring Boot jar, so it can run on its own, as it does [on Azure](azure.md). The image build starts the application once and saves the loaded classes ([class data sharing](https://docs.spring.io/spring-boot/reference/packaging/class-data-sharing.html)), which shortens a cold start. Of the actuator endpoints, only health is exposed. No mail server is configured, so it queues and sends no [email](email.md).
 
 ## Deploying a copy
 
 You need a fork of this repository, a Vercel account and an empty PostgreSQL database.
 
 1. Create the database and note its host, name, user and password.
-2. In Vercel, import the fork as a new project. Because of `Dockerfile.vercel`, Vercel builds it as a container.
+2. In Vercel, import the fork as a new project. `vercel.json` tells Vercel to build the dashboard and the container.
 3. Add these environment variables:
 
 | Variable | Value |
@@ -22,7 +22,7 @@ You need a fork of this repository, a Vercel account and an empty PostgreSQL dat
 
 4. Deploy and open the site. The app creates its tables when it first starts.
 
-A changed variable only applies to new deployments, so redeploy after editing one. In production Vercel scales the container down after 5 minutes without traffic, and the next request waits for it to start again. Overdue requests aren't raised while it's down.
+A changed variable only applies to new deployments, so redeploy after editing one. In production Vercel scales the container down after 5 minutes without traffic, and the next API request waits for it to start again. Overdue requests aren't raised while it's down.
 
 Unless the copy is a public demo, leave `DEMO_PASSWORD` unset and [create the first support account](authentication.md#creating-accounts) from your own machine, with the `SPRING_DATASOURCE_*` variables pointing at the same database.
 
