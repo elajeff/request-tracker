@@ -27,7 +27,7 @@ Every change to a request (created, title, description, status, priority, assign
 
 A new request that support hasn't answered goes up one priority step each time its respond-by time passes, and an overdue HIGH one is marked urgent. The history shows both as made by `system`. Urgent is cleared by a support comment, a status change or a priority change, without an entry of its own.
 
-Open **Change history** on a request to read it, newest first.
+Open a request and then **Change history** to read it, newest first.
 
 ## Pagination
 

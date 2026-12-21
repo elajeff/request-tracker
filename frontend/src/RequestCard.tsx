@@ -168,306 +168,314 @@ export function RequestCard({
       data-request-id={request.id}
       aria-labelledby={`request-title-${request.id}`}
     >
-      <div className="request-heading-row">
-        <div className="request-title-block">
-          <h3 className="request-title" id={`request-title-${request.id}`}>
-            {request.title}
-          </h3>
-          <span className="request-id">
-            #{request.id.slice(0, 8).toUpperCase()}
-          </span>
-        </div>
-        <div className="request-badges">
-          {request.urgent && (
-            <span className="pill urgency-urgent">Urgent</span>
-          )}
-          <span
-            className={`pill status-${request.status.toLowerCase().replace("_", "-")}`}
-          >
-            {label(request.status)}
-          </span>
-          <span className={`pill priority-${request.priority.toLowerCase()}`}>
-            {label(request.priority)}
-          </span>
-        </div>
-      </div>
-      <p className="request-description">{request.description}</p>
-      <div className="request-meta">
-        <span>
-          Created{" "}
-          {new Date(request.createdAt).toLocaleDateString(undefined, {
-            dateStyle: "medium",
-          })}
-        </span>
-        {request.status === "NEW" &&
-          !request.firstResponseAt &&
-          request.respondBy && (
+      <details>
+        <summary className="request-summary">
+          <div className="request-heading-row">
+            <h3 className="request-title" id={`request-title-${request.id}`}>
+              {request.title}
+            </h3>
+            <div className="request-badges">
+              {request.urgent && (
+                <span className="pill urgency-urgent">Urgent</span>
+              )}
+              <span
+                className={`pill status-${request.status.toLowerCase().replace("_", "-")}`}
+              >
+                {label(request.status)}
+              </span>
+              <span
+                className={`pill priority-${request.priority.toLowerCase()}`}
+              >
+                {label(request.priority)}
+              </span>
+            </div>
+          </div>
+          <div className="request-meta">
+            <span className="request-id">
+              #{request.id.slice(0, 8).toUpperCase()}
+            </span>
             <span>
-              {new Date(request.respondBy) < new Date()
-                ? "Response was due"
-                : "Respond by"}{" "}
-              {new Date(request.respondBy).toLocaleString(undefined, {
+              Created{" "}
+              {new Date(request.createdAt).toLocaleDateString(undefined, {
                 dateStyle: "medium",
-                timeStyle: "short",
               })}
             </span>
-          )}
-        {support && request.requester && (
-          <span>Requested by {request.requester}</span>
-        )}
-        <span>Assigned staff: {request.assignee ?? "Unassigned"}</span>
-      </div>
-      {!draft && (support || request.status === "NEW") && (
-        <button
-          ref={editButton}
-          className="button button-secondary request-edit-button"
-          aria-label={`Edit details for ${request.title}`}
-          onClick={() => {
-            const original = {
-              title: request.title,
-              description: request.description,
-            };
-            setDraft({ ...original, original });
-          }}
-        >
-          Edit details
-        </button>
-      )}
-      {draft && (
-        <form
-          className="request-edit-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!draft.title.trim() || !draft.description.trim()) {
-              notify("Enter both a title and a description.");
-              return;
-            }
-            void save({
-              focus: "details",
-              path: "",
-              method: "PUT",
-              body: {
-                title: draft.title.trim(),
-                description: draft.description.trim(),
-                original: draft.original,
-              },
-              fields: (item) => ({
-                title: item.title,
-                description: item.description,
-              }),
-              message: "Request details updated.",
-              reset: () => setDraft(null),
-            });
-          }}
-        >
-          <label className="form-field">
-            <span>Title</span>
-            <input
-              autoFocus
-              required
-              maxLength={120}
-              value={draft.title}
-              readOnly={busy}
-              onChange={(event) =>
-                setDraft({ ...draft, title: event.target.value })
-              }
-            />
-          </label>
-          <label className="form-field">
-            <span>Description</span>
-            <textarea
-              required
-              rows={3}
-              maxLength={2000}
-              value={draft.description}
-              readOnly={busy}
-              onChange={(event) =>
-                setDraft({ ...draft, description: event.target.value })
-              }
-            />
-          </label>
-          <div className="edit-actions">
+            {request.status === "NEW" &&
+              !request.firstResponseAt &&
+              request.respondBy && (
+                <span>
+                  {new Date(request.respondBy) < new Date()
+                    ? "Response was due"
+                    : "Respond by"}{" "}
+                  {new Date(request.respondBy).toLocaleString(undefined, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </span>
+              )}
+            {support && request.requester && (
+              <span>Requested by {request.requester}</span>
+            )}
+            <span>Assigned staff: {request.assignee ?? "Unassigned"}</span>
+          </div>
+        </summary>
+        <div className="request-body">
+          <p className="request-description">{request.description}</p>
+          {!draft && (support || request.status === "NEW") && (
             <button
-              ref={saveDetailsButton}
-              className="button button-primary"
-              disabled={busy}
-            >
-              Save changes
-            </button>
-            <button
-              type="button"
-              className="button button-secondary"
-              disabled={busy}
+              ref={editButton}
+              className="button button-secondary request-edit-button"
+              aria-label={`Edit details for ${request.title}`}
               onClick={() => {
-                focusBack.current = "details";
-                setDraft(null);
+                const original = {
+                  title: request.title,
+                  description: request.description,
+                };
+                setDraft({ ...original, original });
               }}
             >
-              Cancel
+              Edit details
             </button>
-          </div>
-        </form>
-      )}
-      {support && (
-        <>
-          <div className="request-controls">
-            <div className="control-group">
-              <label className="control-field">
-                <span>Status</span>
-                <select
-                  ref={statusSelect}
-                  className="control-select"
-                  aria-label={`Status for ${request.title}`}
-                  value={pendingStatus ?? request.status}
-                  disabled={busy || request.status === "RESOLVED"}
-                  onChange={(event) => setStatusChoice(event.target.value)}
-                >
-                  {statuses.map((value) => (
-                    <option key={value} value={value}>
-                      {label(value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {pendingStatus && (
-                <button
-                  ref={statusButton}
-                  className="button button-secondary control-save"
-                  aria-label={`Save status for ${request.title}`}
-                  disabled={busy}
-                  onClick={() =>
-                    void save({
-                      focus: "status",
-                      path: "/status",
-                      method: "PATCH",
-                      body: { status: pendingStatus },
-                      fields: (item) => ({
-                        status: item.status,
-                        urgent: item.urgent,
-                      }),
-                      message: "Status updated.",
-                      reset: () => setStatusChoice(null),
-                    })
-                  }
-                >
-                  Save status
-                </button>
-              )}
-            </div>
-            <div className="control-group">
-              <label className="control-field">
-                <span>Priority</span>
-                <select
-                  ref={prioritySelect}
-                  className="control-select"
-                  aria-label={`Priority for ${request.title}`}
-                  value={pendingPriority ?? request.priority}
-                  disabled={busy}
-                  onChange={(event) => setPriorityChoice(event.target.value)}
-                >
-                  {requestPriorities.map((value) => (
-                    <option key={value} value={value}>
-                      {label(value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {pendingPriority && (
-                <button
-                  ref={priorityButton}
-                  className="button button-secondary control-save"
-                  aria-label={`Save priority for ${request.title}`}
-                  disabled={busy}
-                  onClick={() =>
-                    void save({
-                      focus: "priority",
-                      path: "/priority",
-                      method: "PATCH",
-                      body: { priority: pendingPriority },
-                      fields: (item) => ({
-                        priority: item.priority,
-                        respondBy: item.respondBy,
-                        urgent: item.urgent,
-                      }),
-                      message: "Priority updated.",
-                      reset: () => setPriorityChoice(null),
-                    })
-                  }
-                >
-                  Save priority
-                </button>
-              )}
-            </div>
-          </div>
-          <form
-            className="assignment-form"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void save({
-                focus: "assignment",
-                path: "/assignment",
-                method: "PATCH",
-                body: pending ? { staffId: pending } : { unassign: true },
-                fields: (item) => ({
-                  assignee: item.assignee,
-                  assigneeId: item.assigneeId,
-                  assigneeActive: item.assigneeActive,
-                }),
-                message: "Assignment updated.",
-                reset: () => setAssignment(null),
-              });
-            }}
-          >
-            <label className="form-field">
-              <span>Assigned support staff</span>
-              <select
-                ref={assignmentSelect}
-                className="control-select assignment-select"
-                aria-label={`Assigned staff for ${request.title}`}
-                value={pending ?? request.assigneeId ?? ""}
-                disabled={busy}
-                onChange={(event) => setAssignment(event.target.value)}
-              >
-                <option value="">Unassigned</option>
-                {choices.sort(compareStaff).map((person) => (
-                  <option
-                    key={person.id}
-                    value={person.id}
-                    disabled={!person.active}
-                  >
-                    {staffLabel(person, choices)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              ref={assignmentButton}
-              className="button button-secondary"
-              disabled={
-                busy ||
-                pending === null ||
-                pending === (request.assigneeId ?? "")
-              }
+          )}
+          {draft && (
+            <form
+              className="request-edit-form"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!draft.title.trim() || !draft.description.trim()) {
+                  notify("Enter both a title and a description.");
+                  return;
+                }
+                void save({
+                  focus: "details",
+                  path: "",
+                  method: "PUT",
+                  body: {
+                    title: draft.title.trim(),
+                    description: draft.description.trim(),
+                    original: draft.original,
+                  },
+                  fields: (item) => ({
+                    title: item.title,
+                    description: item.description,
+                  }),
+                  message: "Request details updated.",
+                  reset: () => setDraft(null),
+                });
+              }}
             >
-              Save assignment
-            </button>
-            <small>More staff are listed under Manage support staff.</small>
-          </form>
-        </>
-      )}
-      <History request={request} api={api} />
-      <Comments
-        request={request}
-        api={api}
-        onPosted={(comment) => {
-          // A support comment is a first response, which also clears urgent.
-          if (support)
-            onUpdated(request, {
-              firstResponseAt: comment.createdAt,
-              urgent: false,
-            });
-        }}
-      />
+              <label className="form-field">
+                <span>Title</span>
+                <input
+                  autoFocus
+                  required
+                  maxLength={120}
+                  value={draft.title}
+                  readOnly={busy}
+                  onChange={(event) =>
+                    setDraft({ ...draft, title: event.target.value })
+                  }
+                />
+              </label>
+              <label className="form-field">
+                <span>Description</span>
+                <textarea
+                  required
+                  rows={3}
+                  maxLength={2000}
+                  value={draft.description}
+                  readOnly={busy}
+                  onChange={(event) =>
+                    setDraft({ ...draft, description: event.target.value })
+                  }
+                />
+              </label>
+              <div className="edit-actions">
+                <button
+                  ref={saveDetailsButton}
+                  className="button button-primary"
+                  disabled={busy}
+                >
+                  Save changes
+                </button>
+                <button
+                  type="button"
+                  className="button button-secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    focusBack.current = "details";
+                    setDraft(null);
+                  }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+          {support && (
+            <>
+              <div className="request-controls">
+                <div className="control-group">
+                  <label className="control-field">
+                    <span>Status</span>
+                    <select
+                      ref={statusSelect}
+                      className="control-select"
+                      aria-label={`Status for ${request.title}`}
+                      value={pendingStatus ?? request.status}
+                      disabled={busy || request.status === "RESOLVED"}
+                      onChange={(event) => setStatusChoice(event.target.value)}
+                    >
+                      {statuses.map((value) => (
+                        <option key={value} value={value}>
+                          {label(value)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {pendingStatus && (
+                    <button
+                      ref={statusButton}
+                      className="button button-secondary control-save"
+                      aria-label={`Save status for ${request.title}`}
+                      disabled={busy}
+                      onClick={() =>
+                        void save({
+                          focus: "status",
+                          path: "/status",
+                          method: "PATCH",
+                          body: { status: pendingStatus },
+                          fields: (item) => ({
+                            status: item.status,
+                            urgent: item.urgent,
+                          }),
+                          message: "Status updated.",
+                          reset: () => setStatusChoice(null),
+                        })
+                      }
+                    >
+                      Save status
+                    </button>
+                  )}
+                </div>
+                <div className="control-group">
+                  <label className="control-field">
+                    <span>Priority</span>
+                    <select
+                      ref={prioritySelect}
+                      className="control-select"
+                      aria-label={`Priority for ${request.title}`}
+                      value={pendingPriority ?? request.priority}
+                      disabled={busy}
+                      onChange={(event) =>
+                        setPriorityChoice(event.target.value)
+                      }
+                    >
+                      {requestPriorities.map((value) => (
+                        <option key={value} value={value}>
+                          {label(value)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {pendingPriority && (
+                    <button
+                      ref={priorityButton}
+                      className="button button-secondary control-save"
+                      aria-label={`Save priority for ${request.title}`}
+                      disabled={busy}
+                      onClick={() =>
+                        void save({
+                          focus: "priority",
+                          path: "/priority",
+                          method: "PATCH",
+                          body: { priority: pendingPriority },
+                          fields: (item) => ({
+                            priority: item.priority,
+                            respondBy: item.respondBy,
+                            urgent: item.urgent,
+                          }),
+                          message: "Priority updated.",
+                          reset: () => setPriorityChoice(null),
+                        })
+                      }
+                    >
+                      Save priority
+                    </button>
+                  )}
+                </div>
+              </div>
+              <form
+                className="assignment-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void save({
+                    focus: "assignment",
+                    path: "/assignment",
+                    method: "PATCH",
+                    body: pending ? { staffId: pending } : { unassign: true },
+                    fields: (item) => ({
+                      assignee: item.assignee,
+                      assigneeId: item.assigneeId,
+                      assigneeActive: item.assigneeActive,
+                    }),
+                    message: "Assignment updated.",
+                    reset: () => setAssignment(null),
+                  });
+                }}
+              >
+                <label className="form-field">
+                  <span>Assigned support staff</span>
+                  <select
+                    ref={assignmentSelect}
+                    className="control-select assignment-select"
+                    aria-label={`Assigned staff for ${request.title}`}
+                    value={pending ?? request.assigneeId ?? ""}
+                    disabled={busy}
+                    onChange={(event) => setAssignment(event.target.value)}
+                  >
+                    <option value="">Unassigned</option>
+                    {choices.sort(compareStaff).map((person) => (
+                      <option
+                        key={person.id}
+                        value={person.id}
+                        disabled={!person.active}
+                      >
+                        {staffLabel(person, choices)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  ref={assignmentButton}
+                  className="button button-secondary"
+                  disabled={
+                    busy ||
+                    pending === null ||
+                    pending === (request.assigneeId ?? "")
+                  }
+                >
+                  Save assignment
+                </button>
+                <small>More staff are listed under Manage support staff.</small>
+              </form>
+            </>
+          )}
+          <History request={request} api={api} />
+          <Comments
+            request={request}
+            api={api}
+            onPosted={(comment) => {
+              // A support comment is a first response, which also clears urgent.
+              if (support)
+                onUpdated(request, {
+                  firstResponseAt: comment.createdAt,
+                  urgent: false,
+                });
+            }}
+          />
+        </div>
+      </details>
     </article>
   );
 }

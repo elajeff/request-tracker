@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { api, loginApi, loginUi } from './auth.js';
+import { api, expand, loginApi, loginUi } from './auth.js';
 
 const titles = page => page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
 const directory = page => page.getByRole('form', { name: /^Staff / });
@@ -67,6 +67,7 @@ test('a save while more requests load keeps the pages already loaded', async ({ 
     await page.getByRole('button', { name: 'Load more requests' }).click();
     await dispatched;
     const title = `${token} 27`;
+    await expand(page.getByRole('article', { name: title, exact: true }));
     await page.getByRole('combobox', { name: `Status for ${title}` }).selectOption('IN_PROGRESS');
     await page.getByRole('button', { name: `Save status for ${title}` }).click();
     await expect(page.locator('#notice')).toContainText('Status updated');

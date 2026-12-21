@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { csrfHeaders, loginApi, loginUi, mutate, signIn } from './auth.js';
+import { csrfHeaders, expand, loginApi, loginUi, mutate, signIn } from './auth.js';
 
 const mailpit = 'http://mailpit:8025/api/v1';
 
@@ -27,6 +27,7 @@ test('a requester with an email gets mail when support comments and changes the 
 
   await loginUi(page);
   await page.getByRole('searchbox', { name: 'Search requests' }).fill(title);
+  await expand(card);
   await card.getByText('Comments', { exact: true }).click();
   await card.getByRole('textbox', { name: 'New comment' }).fill('Restart the printer and try again');
   await mutate(page, 'POST', `/api/requests/${created.id}/comments`,
