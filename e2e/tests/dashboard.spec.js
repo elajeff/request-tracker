@@ -346,7 +346,8 @@ test('a waiting request shows its respond-by time and urgency until support answ
     await expect(commented.getByRole('listitem').filter({ hasText: body })).toBeVisible();
   };
   // The last one is how a backend from before response times sends a request, which happens during a rollout.
-  await listFirst(page, [...rows.slice(0, 3).map(row => ({ ...row, urgent: true })),
+  await listFirst(page, [...rows.slice(0, 2).map(row => ({ ...row, urgent: true })),
+    { ...rows[2], urgent: true, respondBy: '2020-01-01T00:00:00Z' },
     { ...rows[3], respondBy: undefined, firstResponseAt: undefined, urgent: undefined }]);
 
   await loginUi(page, 'REQUESTER');
@@ -357,6 +358,7 @@ test('a waiting request shows its respond-by time and urgency until support answ
   await expect(respondBy(commented)).toBeVisible();
   await expect(older).toBeVisible();
   await expect(respondBy(older)).toHaveCount(0);
+  await expect(started.getByText(/^Response was due /)).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
 
   await loginUi(page);
