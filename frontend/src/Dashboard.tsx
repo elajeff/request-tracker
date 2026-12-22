@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { Api, SupportStaff } from "./types";
 import {
   anyFilterSet,
   useRequestQueue,
   type QueueFilters,
 } from "./useRequestQueue";
+import { useAutoRefresh } from "./useAutoRefresh";
 import { QueueFilterControls } from "./QueueFilterControls";
 import { RequestStats } from "./RequestStats";
 import { StaffManagement } from "./StaffManagement";
@@ -37,6 +38,12 @@ export function Dashboard({
   const [directory, setDirectory] = useState<SupportStaff[]>([]);
   const [notice, setNotice] = useState("");
   const queue = useRequestQueue(api, filters, onConnection);
+  const list = useRef<HTMLDivElement>(null);
+  // The list stays as it is while a card is open, so nothing moves or
+  // disappears while someone reads or types in it.
+  const noCardOpen = () =>
+    !list.current?.querySelector(".request-card > details[open]");
+  useAutoRefresh(() => noCardOpen() && queue.refreshInBackground(noCardOpen));
   // Directory records are fresher; assignees fill in people not loaded yet.
   const knownStaff = useMemo(
     () => uniqueById([...queue.assignees, ...directory]),
@@ -115,7 +122,7 @@ export function Dashboard({
               Loading requests…
             </div>
           )}
-          <div className="request-list">
+          <div className="request-list" ref={list}>
             {queue.requests.map((request) => (
               <RequestCard
                 key={request.id}

@@ -34,8 +34,19 @@ const countKey = {
 export const anyFilterSet = (filters: QueueFilters) =>
   Object.values(filters).some(Boolean);
 
-function queuePath(filters: QueueFilters, cursor: string | null) {
-  const params = new URLSearchParams({ limit: "25", q: filters.query.trim() });
+const PAGE_SIZE = 25;
+// The most the server sends at once.
+const MAX_PAGE_SIZE = 100;
+
+function queuePath(
+  filters: QueueFilters,
+  cursor: string | null,
+  limit = PAGE_SIZE,
+) {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    q: filters.query.trim(),
+  });
   if (filters.staff === "unassigned") params.set("unassigned", "true");
   else if (filters.staff) params.set("staffId", filters.staff);
   if (filters.status) params.set("status", filters.status);
@@ -76,12 +87,18 @@ export function useRequestQueue(
   const allUrgentLoaded = useRef(true);
 
   const fetchPage = useCallback(
-    async (filters: QueueFilters, after: string | null) => {
+    async (
+      filters: QueueFilters,
+      after: string | null,
+      background?: { limit: number; stillWanted: () => boolean },
+    ) => {
       inFlight.current?.abort();
       const controller = new AbortController();
       inFlight.current = controller;
-      setLoading(true);
-      setError("");
+      if (!background) {
+        setLoading(true);
+        setError("");
+      }
       try {
         const load = (path: string) =>
           api<RequestQueuePage>(path, { signal: controller.signal });
@@ -89,7 +106,7 @@ export function useRequestQueue(
         // sorts before it, so Load more asks for the urgent ones again.
         const loadBoth = () =>
           Promise.all([
-            load(queuePath(filters, after)),
+            load(queuePath(filters, after, background?.limit)),
             after && allUrgentLoaded.current
               ? load(queuePath({ ...filters, urgency: "urgent" }, null))
               : null,
@@ -102,6 +119,8 @@ export function useRequestQueue(
           [page, urgentPage] = await loadBoth();
         }
         if (controller.signal.aborted) return;
+        if (background && !background.stillWanted()) return;
+        setError("");
         setRequests((previous) => {
           if (!after) return page.items;
           const loaded = new Set(previous.map((item) => item.id));
@@ -200,6 +219,21 @@ export function useRequestQueue(
     canLoadMore: cursor !== null && !loading && loadedFilters === current,
     refresh: () => void fetchPage(current, null),
     loadMore: () => void fetchPage(current, cursor),
+    /**
+     * Loads everything on the page again without the loading message. Returns false if it can't
+     * now. The answer is dropped if `stillWanted` is false by the time it arrives.
+     */
+    refreshInBackground(stillWanted: () => boolean) {
+      if (
+        loading ||
+        loadedFilters !== current ||
+        requests.length > MAX_PAGE_SIZE
+      )
+        return false;
+      const limit = Math.max(PAGE_SIZE, requests.length);
+      void fetchPage(current, null, { limit, stillWanted });
+      return true;
+    },
     edited,
     created(item: ServiceRequest) {
       revision.current++;
