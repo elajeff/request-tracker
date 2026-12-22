@@ -153,7 +153,7 @@ test('a created request that a refresh loaded first appears once', async ({ page
   const card = page.getByRole('article', { name: 'dashboard-create-refresh', exact: true });
   await expect(card).toHaveCount(1);
   release();
-  await expect(page.locator('#notice')).toContainText('Request created successfully.');
+  await expect(page.locator('#create-notice')).toContainText('Request created successfully.');
   await expect(card).toHaveCount(1);
   await expect(page.locator('.stat-total .stat-number')).toHaveText(String(counts.total));
 });
@@ -311,7 +311,7 @@ test('request creation failures keep input and the created request appears once 
   } finally {
     release();
   }
-  await expect(page.locator('#notice')).toContainText('Creation unavailable');
+  await expect(page.locator('#create-notice')).toContainText('Creation unavailable');
   await expect(title).toHaveValue('dashboard-status created');
   expect(calls).toBe(1);
   await page.unroute('**/api/requests');
@@ -413,7 +413,7 @@ async function create(page, title) {
   await form.getByRole('textbox', { name: /^Title/ }).fill(title);
   await form.getByRole('textbox', { name: /^Description/ }).fill('Just created');
   await form.getByRole('button', { name: 'Create request', exact: true }).click();
-  await expect(page.locator('#notice')).toContainText('Request created');
+  await expect(page.locator('#create-notice')).toContainText('Request created');
   await expect(form.getByRole('textbox', { name: /^Title/ })).toHaveValue('');
 }
 
@@ -493,4 +493,22 @@ test('a new request is not placed above urgent ones still to load, and a new fil
   await page.clock.pauseAt(Date.now() + 60_000);
   await page.getByRole('combobox', { name: 'Filter by urgency' }).selectOption('urgent');
   await expect(more).toBeDisabled();
+});
+
+test('a save far down the queue shows its message on screen, even after a failed refresh', async ({ page, request }) => {
+  const row = await seed(request, 'dashboard-far oldest');
+  for (let i = 0; i < 12; i++) await seed(request, `dashboard-far newer ${i}`);
+  await loginUi(page);
+  await page.getByRole('searchbox', { name: 'Search requests' }).fill('dashboard-far');
+  await expect(page.getByText('13 matching requests loaded')).toBeVisible();
+  await page.route('**/api/requests?*', route => route.fulfill({ status: 503, json: { detail: 'Queue unavailable' } }));
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(page.getByText('Could not load requests: Queue unavailable')).toBeVisible();
+
+  const card = page.getByRole('article', { name: row.title, exact: true });
+  await expand(card);
+  await card.getByRole('combobox', { name: `Priority for ${row.title}` }).selectOption('HIGH');
+  await card.getByRole('button', { name: `Save priority for ${row.title}` }).click();
+  await expect(page.locator('#notice')).toContainText('Priority updated.');
+  await expect(page.locator('#notice')).toBeInViewport();
 });

@@ -6,17 +6,16 @@ export function CreateRequest({
   api,
   support,
   onCreated,
-  notify,
 }: {
   api: Api;
   support: boolean;
   onCreated: (item: ServiceRequest) => void;
-  notify: (message: string) => void;
 }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("MEDIUM");
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
   const input = useRef<HTMLInputElement>(null);
   return (
     <form
@@ -25,10 +24,11 @@ export function CreateRequest({
         event.preventDefault();
         if (busy) return;
         if (!title.trim() || !description.trim()) {
-          notify("Enter both a title and a description.");
+          setNotice("Enter both a title and a description.");
           return;
         }
         setBusy(true);
+        setNotice("");
         try {
           const created = await api<ServiceRequest>("/api/requests", {
             method: "POST",
@@ -42,10 +42,10 @@ export function CreateRequest({
           setTitle("");
           setDescription("");
           setPriority("MEDIUM");
-          notify("Request created successfully.");
+          setNotice("Request created successfully.");
           input.current?.focus();
         } catch (error) {
-          notify(`Could not create request: ${errorMessage(error)}`);
+          setNotice(`Could not create request: ${errorMessage(error)}`);
         } finally {
           setBusy(false);
         }
@@ -94,6 +94,11 @@ export function CreateRequest({
             ))}
           </select>
         </label>
+      )}
+      {notice && (
+        <p id="create-notice" className="notice" role="status">
+          {notice}
+        </p>
       )}
       <button className="button button-primary button-full" disabled={busy}>
         {busy ? "Creating…" : "Create request"}

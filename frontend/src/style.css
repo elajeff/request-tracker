@@ -361,6 +361,20 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+/* A save far down a long list has to show its message where it can be seen. */
+.queue-messages,
+.staff-directory > .notice,
+.account-directory > .notice {
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+}
+
+.create-panel .notice {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+
 .loading-placeholder {
   padding: 25px 10px;
   color: var(--muted);

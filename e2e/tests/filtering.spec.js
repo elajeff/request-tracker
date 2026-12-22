@@ -45,7 +45,7 @@ test("a request created under a status filter it can't match stays out of the li
   await form.getByRole('textbox', { name: /^Title/ }).fill(token);
   await form.getByRole('textbox', { name: /^Description/ }).fill('Stays new');
   await form.getByRole('button', { name: 'Create request', exact: true }).click();
-  await expect(page.locator('#notice')).toContainText('Request created');
+  await expect(page.locator('#create-notice')).toContainText('Request created');
   await expect(page.getByText('0 matching requests loaded')).toBeVisible();
   await expect(page.getByRole('article', { name: token })).toHaveCount(0);
 });
