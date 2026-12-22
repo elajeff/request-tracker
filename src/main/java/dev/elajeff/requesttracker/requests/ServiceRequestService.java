@@ -54,7 +54,9 @@ public class ServiceRequestService {
         }
         QueueCursor after = cursor == null ? null : QueueCursor.decode(cursor);
         UUID owner = ownerScope(currentAccount.required());
-        List<ServiceRequest> rows = repository.findPage(query.strip(), staffId, unassigned, status, urgentOnly, after,
+        // Cards show a request's ID as "#3FA10C6E". The stored ID has no "#".
+        String text = query.strip().replaceFirst("^#([0-9a-fA-F]{8})$", "$1");
+        List<ServiceRequest> rows = repository.findPage(text, staffId, unassigned, status, urgentOnly, after,
                 limit + 1, owner);
         List<ServiceRequest> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
         String nextCursor = rows.size() > limit ? QueueCursor.after(items.getLast()).encode() : null;
