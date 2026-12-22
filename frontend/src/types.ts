@@ -73,3 +73,16 @@ export interface SessionView {
   csrfHeaderName: string;
   demoPassword: string | null;
 }
+
+/** One change to a request, sent by the parts of its card. */
+export interface SaveRequest {
+  /** Gets focus if the save removes or disables the button that was pressed. */
+  control: HTMLElement | null;
+  path: string;
+  method: string;
+  body: object;
+  /** The fields this change may update on the card. */
+  fields: (updated: ServiceRequest) => Partial<ServiceRequest>;
+  message: string;
+  onSaved: () => void;
+}
