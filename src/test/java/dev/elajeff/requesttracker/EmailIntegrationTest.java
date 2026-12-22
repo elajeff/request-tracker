@@ -8,7 +8,6 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
@@ -16,8 +15,6 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import dev.elajeff.requesttracker.email.EmailSender;
-import dev.elajeff.requesttracker.security.AccountAdministration;
-import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -34,10 +31,7 @@ import static org.mockito.Mockito.verify;
                 // The tests run the sender themselves.
                 "mail.send-delay=PT1H"})
 class EmailIntegrationTest extends SupportApiTest {
-    @Value("${local.server.port}") private int port;
-    @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private AccountAdministration accounts;
     @Autowired private EmailSender sender;
     @Autowired private TransactionTemplate transactions;
     @MockitoSpyBean private JavaMailSenderImpl mail;
@@ -46,7 +40,7 @@ class EmailIntegrationTest extends SupportApiTest {
     void supportChangesQueueAnEmailForTheOwner() throws Exception {
         String name = "user-" + UUID.randomUUID();
         var owner = requester(name, "owner@example.com");
-        String id = create(owner, "Printer\\r\\nBcc: someone@example.com");
+        String id = create(owner, "Printer\r\nBcc: someone@example.com");
         assertEquals(201, owner.send("POST", "/api/requests/" + id + "/comments", "{\"body\":\"Any news?\"}").statusCode());
         assertEquals(List.of(), queued(id));
 
@@ -126,16 +120,7 @@ class EmailIntegrationTest extends SupportApiTest {
     private ApiSession requester(String name, String email) throws Exception {
         String password = UUID.randomUUID().toString();
         accounts.create(name, "REQUESTER", password, email);
-        var client = new ApiSession(port, json);
-        assertEquals(204, client.login(name, password).statusCode());
-        return client;
-    }
-
-    private String create(ApiSession owner, String title) throws Exception {
-        var created = owner.send("POST", "/api/requests",
-                "{\"title\":\"" + title + "\",\"description\":\"Details\"}");
-        assertEquals(201, created.statusCode(), created.body());
-        return json.readTree(created.body()).get("id").asString();
+        return login(name, password);
     }
 
     private List<String> queued(String requestId) {

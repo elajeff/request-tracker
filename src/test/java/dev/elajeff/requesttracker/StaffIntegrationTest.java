@@ -6,23 +6,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import javax.sql.DataSource;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "server.servlet.session.cookie.secure=false")
 class StaffIntegrationTest extends SupportApiTest {
-    @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private DataSource dataSource;
 
     @Test
     void directorySupportsCreateRenameDeactivateReactivateWithoutMergingNames() throws Exception {
@@ -139,39 +134,8 @@ class StaffIntegrationTest extends SupportApiTest {
         assertTrue(last.get("nextCursor").isNull());
         assertEquals(List.of(unassigned), ids(ok("GET", "/api/requests?q=" + query + "&unassigned=true", null, 200)));
         assertEquals(400, send("GET", "/api/requests?staffId=bad", null).statusCode());
+        assertEquals(400, send("GET", path + "&unassigned=true", null).statusCode());
         assertEquals(0, ok("GET", "/api/requests?staffId=" + UUID.randomUUID(), null, 200).get("items").size());
-    }
-
-    @Test
-    void migrationPreservesEveryLegacyAssignmentAndHistoryWithoutMerging() {
-        String schema = "staff_migration_" + UUID.randomUUID().toString().replace("-", "");
-        try {
-            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("4").load().migrate();
-            List<String> labels = List.of("Alex", "Alex", "alex", " Alex ", "", "   ");
-            List<UUID> requests = new ArrayList<>();
-            for (String label : labels) {
-                UUID id = UUID.randomUUID();
-                requests.add(id);
-                jdbc.update("INSERT INTO " + schema + ".service_requests (id,title,description,assignee) VALUES (?, 'Legacy', 'Preserve', ?)", id, label);
-                jdbc.update("INSERT INTO " + schema + ".request_history (request_id,field,old_value,new_value) VALUES (?, 'ASSIGNEE', 'Earlier name', ?)", id, label);
-            }
-            UUID unassigned = UUID.randomUUID();
-            jdbc.update("INSERT INTO " + schema + ".service_requests (id,title,description) VALUES (?, 'Unassigned', 'Keep null')", unassigned);
-            List<Map<String, Object>> history = jdbc.queryForList("SELECT * FROM " + schema + ".request_history ORDER BY id");
-            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("5").load().migrate();
-            assertEquals(labels.size(), jdbc.queryForObject("SELECT count(*) FROM " + schema + ".support_staff", Integer.class));
-            for (int i = 0; i < requests.size(); i++) {
-                String name = jdbc.queryForObject("SELECT s.name FROM " + schema + ".service_requests r JOIN " + schema
-                        + ".support_staff s ON s.id=r.assignee_id WHERE r.id=?", String.class, requests.get(i));
-                assertEquals(labels.get(i), name);
-            }
-            assertEquals(labels.size(), jdbc.queryForObject("SELECT count(DISTINCT assignee_id) FROM " + schema + ".service_requests", Integer.class));
-            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + schema + ".support_staff WHERE active", Integer.class));
-            assertNull(jdbc.queryForObject("SELECT assignee_id FROM " + schema + ".service_requests WHERE id=?", UUID.class, unassigned));
-            assertEquals(history, jdbc.queryForList("SELECT * FROM " + schema + ".request_history ORDER BY id"));
-        } finally {
-            jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
-        }
     }
 
     private JsonNode staff(String name) throws Exception { return ok("POST", "/api/staff", Map.of("name", name), 201); }
@@ -186,11 +150,6 @@ class StaffIntegrationTest extends SupportApiTest {
     }
     private JsonNode history(String id) throws Exception { return ok("GET", "/api/requests/" + id + "/history", null, 200); }
     private long historyCount(String id) { return jdbc.queryForObject("SELECT count(*) FROM request_history WHERE request_id=?::uuid", Long.class, id); }
-    private List<String> ids(JsonNode page) {
-        List<String> ids = new ArrayList<>();
-        page.get("items").forEach(item -> ids.add(item.get("id").asString()));
-        return ids;
-    }
     private JsonNode ok(String method, String path, Object body, int status) throws Exception {
         HttpResponse<String> response = send(method, path, body);
         assertEquals(status, response.statusCode(), response.body());

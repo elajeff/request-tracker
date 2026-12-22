@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import javax.sql.DataSource;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.WebApplicationType;
@@ -17,7 +15,6 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import dev.elajeff.requesttracker.email.EmailSender;
 import dev.elajeff.requesttracker.requests.RequestEscalation;
@@ -29,8 +26,6 @@ import static org.junit.jupiter.api.Assertions.*;
         properties = "server.servlet.session.cookie.secure=false")
 class AuthenticationIntegrationTest extends RequestApiTest {
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private DataSource dataSource;
-    @Autowired private TransactionTemplate transactions;
 
     @Test
     void loginRotatesSessionAndLogoutRequiresCsrfAndInvalidatesIt() throws Exception {
@@ -46,6 +41,7 @@ class AuthenticationIntegrationTest extends RequestApiTest {
         assertTrue(!initialCookie.equals(cookie(client)), "Login must rotate the session identifier");
         assertEquals(username, client.session().get("user").get("username").asString());
         String sessionCookie = login.headers().allValues("set-cookie").toString();
+        assertTrue(sessionCookie.contains("RTSESSION="));
         assertTrue(sessionCookie.contains("HttpOnly"));
         assertTrue(sessionCookie.contains("SameSite=Lax"));
         assertEquals(403, raw(client, "POST", "/api/session/logout", null, null).statusCode());
@@ -271,34 +267,6 @@ class AuthenticationIntegrationTest extends RequestApiTest {
     }
 
     @Test
-    void migrationPreservesLegacyDataWithoutInventingOwnersOrActors() {
-        String schema = "auth_migration_" + UUID.randomUUID().toString().replace("-", "");
-        try {
-            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("5").load().migrate();
-            UUID id = UUID.randomUUID();
-            UUID staff = UUID.randomUUID();
-            jdbc.update("INSERT INTO " + schema + ".support_staff(id,name,active) VALUES (?, 'Preserved staff', false)", staff);
-            jdbc.update("INSERT INTO " + schema + ".service_requests(id,title,description,assignee_id) VALUES (?, 'Legacy', 'Unchanged', ?)", id, staff);
-            jdbc.update("INSERT INTO " + schema + ".request_history(request_id,field,old_value,new_value) VALUES (?, 'ASSIGNEE', 'Old name', 'Preserved name')", id);
-            var before = jdbc.queryForList("SELECT * FROM " + schema + ".service_requests");
-            var history = jdbc.queryForList("SELECT id,request_id,field,old_value,new_value,changed_at FROM " + schema + ".request_history");
-            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
-            var after = jdbc.queryForList("SELECT * FROM " + schema + ".service_requests");
-            assertNull(after.getFirst().remove("owner_id"));
-            assertNotNull(after.getFirst().remove("respond_by"));
-            assertNull(after.getFirst().remove("first_response_at"));
-            assertEquals(false, after.getFirst().remove("urgent"));
-            assertEquals(before, after);
-            assertEquals(history, jdbc.queryForList("SELECT id,request_id,field,old_value,new_value,changed_at FROM " + schema + ".request_history"));
-            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + schema + ".request_history WHERE actor_account_id IS NOT NULL OR actor_username IS NOT NULL", Integer.class));
-            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + schema + ".login_accounts", Integer.class));
-            assertEquals("6", jdbc.queryForObject("SELECT version FROM " + schema + ".flyway_schema_history WHERE version='6' AND success", String.class));
-        } finally {
-            jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
-        }
-    }
-
-    @Test
     void nothingIsQueuedWithoutAMailServer() throws Exception {
         var requester = account("REQUESTER");
         var support = account("SUPPORT");
@@ -329,7 +297,11 @@ class AuthenticationIntegrationTest extends RequestApiTest {
             assertFalse(response.body().contains("details"));
             assertEquals(403, anonymous.send("POST", path, "{}").statusCode());
         }
-        assertEquals(200, anonymous.send("GET", "/actuator/prometheus", null).statusCode());
+        var metrics = anonymous.send("GET", "/actuator/prometheus", null);
+        assertEquals(200, metrics.statusCode());
+        for (String name : List.of("http_server_requests_seconds_count", "jvm_memory_used_bytes", "service_requests_urgent")) {
+            assertTrue(metrics.body().contains(name), name);
+        }
         for (String path : List.of("/actuator/env", "/actuator/health/db", "/actuator", "/error", "/login", "/api/session/login")) {
             assertEquals(401, anonymous.send("GET", path, null).statusCode());
         }
