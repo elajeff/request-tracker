@@ -61,6 +61,34 @@ test('a request opens from the keyboard and keeps an unsaved edit while closed',
   await expect(title).toHaveValue('Unsaved title');
 });
 
+test('an unsent comment and edit are still there after a search hides the request', async ({ page, request }) => {
+  const row = await seed(request, 'dashboard-unsent');
+  await loginUi(page);
+  const card = page.getByRole('article', { name: row.title, exact: true });
+  const search = page.getByRole('searchbox', { name: 'Search requests' });
+  const edit = card.getByRole('button', { name: `Edit details for ${row.title}` });
+  const description = card.getByRole('textbox', { name: 'Description', exact: true });
+  const comment = card.getByRole('textbox', { name: /^New comment/ });
+  await expand(card);
+  await edit.click();
+  await description.fill('Unsent details');
+  await card.getByText('Comments', { exact: true }).click();
+  await comment.fill('Unsent comment');
+
+  await search.fill('dashboard-no-match');
+  await expect(card).toHaveCount(0);
+  await search.fill('');
+  await expand(card);
+  await card.getByText('Comments', { exact: true }).click();
+  await expect(comment).toHaveValue('Unsent comment');
+  await edit.click();
+  await expect(description).toHaveValue('Unsent details');
+
+  await card.getByRole('button', { name: 'Cancel' }).click();
+  await edit.click();
+  await expect(description).toHaveValue('Dashboard migration');
+});
+
 test('a save during the first history load shows up without refreshing the history', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-history-race');
   await loginUi(page);

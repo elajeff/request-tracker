@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { Api, Page, RequestComment, ServiceRequest } from "./types";
 import { errorMessage, uniqueById } from "./helpers";
+import { useDraft } from "./useDraft";
 
 export function Comments({
   request,
@@ -17,7 +18,7 @@ export function Comments({
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [text, setText] = useState("");
+  const [text, setText, discardText] = useDraft(`comment:${request.id}`, "");
   const lock = useRef(false);
   const posting = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -72,7 +73,7 @@ export function Comments({
             setComments((previous) =>
               uniqueById([created, ...previous]).sort((a, b) => b.id - a.id),
             );
-            setText("");
+            discardText();
             textarea.current?.focus();
             onPosted(created);
           } catch (failure) {

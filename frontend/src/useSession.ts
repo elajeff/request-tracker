@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api, SessionView } from "./types";
+import { keepDraftsFor } from "./useDraft";
 
 const CONNECTING = "Connecting…";
 const STILL_CONNECTING =
@@ -38,6 +39,7 @@ export function useSession() {
         return;
       if (current.current?.user && current.current.user.id !== loaded.user?.id)
         clear("Your session ended. Sign in again.");
+      if (loaded.user) keepDraftsFor(loaded.user.id);
       current.current = loaded;
       setSession(loaded);
       setNotice((previous) =>

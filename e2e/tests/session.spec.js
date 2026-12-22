@@ -57,6 +57,42 @@ test('invalidated server session clears private content and permits a fresh logi
   await expect(page.getByText('API unavailable', { exact: true })).toHaveCount(0);
 });
 
+test('text typed before the session ended comes back only for the same user', async ({ page }) => {
+  await loginUi(page, 'REQUESTER');
+  const form = page.getByRole('complementary', { name: 'Create request' });
+  const title = form.getByRole('textbox', { name: /^Title/ });
+  const description = form.getByRole('textbox', { name: /^Description/ });
+  const typeThenLoseSession = async () => {
+    await title.fill('e2e-unsent title');
+    await description.fill('Unsent description');
+    const logout = await page.request.post('/api/session/logout', { headers: await csrfHeaders(page.request) });
+    expect(logout.status()).toBe(204);
+    await form.getByRole('button', { name: 'Create request', exact: true }).click();
+    await expect(page.getByText('Your session ended. Sign in again.', { exact: true })).toBeVisible();
+  };
+  // loginUi reloads the page, which drops unsent text for everyone.
+  const signInAgain = async username => {
+    await page.getByRole('textbox', { name: 'Username', exact: true }).fill(username);
+    await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_PASSWORD);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.locator('.signed-in')).toContainText(username);
+  };
+
+  await typeThenLoseSession();
+  await signInAgain('e2e-requester');
+  await expect(title).toHaveValue('e2e-unsent title');
+  await expect(description).toHaveValue('Unsent description');
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await signInAgain('e2e-requester');
+  await expect(title).toHaveValue('');
+
+  await typeThenLoseSession();
+  await signInAgain('e2e-other');
+  await expect(title).toHaveValue('');
+  await expect(description).toHaveValue('');
+});
+
 test('a wrong password clears the password and keeps the username', async ({ page }) => {
   await page.goto('/');
   const username = page.getByRole('textbox', { name: 'Username', exact: true });
