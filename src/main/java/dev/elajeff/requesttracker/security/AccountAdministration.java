@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import dev.elajeff.requesttracker.PageLimit;
-import dev.elajeff.requesttracker.requests.ServiceRequestRepository;
 
 // Shared by the admin API and the command line, so both apply the same rules. Also sets up the demo accounts at startup.
 @Service
@@ -30,15 +29,13 @@ public class AccountAdministration {
 
     private final PasswordEncoder passwords;
     private final AccountRepository accounts;
-    private final ServiceRequestRepository requests;
     private final String demoPassword;
     private final String demoOwner;
 
-    public AccountAdministration(PasswordEncoder passwords, AccountRepository accounts, ServiceRequestRepository requests,
+    public AccountAdministration(PasswordEncoder passwords, AccountRepository accounts,
             @Value("${demo.password:}") String demoPassword, @Value("${demo.owner:}") String demoOwner) {
         this.passwords = passwords;
         this.accounts = accounts;
-        this.requests = requests;
         this.demoPassword = demoPassword;
         this.demoOwner = demoOwner;
     }
@@ -126,18 +123,6 @@ public class AccountAdministration {
         validatePassword(password);
         found(accounts.setPasswordHash(username, passwords.encode(password)));
         accounts.deleteSessions(username);
-    }
-
-    @Transactional
-    public void claimLegacy(String username, UUID requestId) {
-        validateUsername(username);
-        UUID ownerId = accounts.lockActiveRequesterId(username).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Active requester account required"));
-        if (!requests.setOwnerIfNone(requestId, ownerId)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ownerless request not found; existing ownership cannot be replaced");
-        }
-        // The local operator is not the target account; leave the actor unattributed.
-        requests.recordChange(requestId, "OWNER", null, username + " [" + ownerId + "]", null, null);
     }
 
     // Lock every enabled SUPPORT row first, so two people removing each other at the same time cannot both succeed.
