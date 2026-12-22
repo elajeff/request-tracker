@@ -34,8 +34,7 @@ public class StaffService {
         PageLimit.validate(limit);
         StaffCursor after = cursor == null ? null : StaffCursor.decode(cursor);
         List<SupportStaff> rows = repository.findPage(after, limit + 1, query.strip());
-        List<SupportStaff> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
-        return new Page<>(items, rows.size() > limit ? StaffCursor.after(items.getLast()).encode() : null);
+        return Page.of(rows, limit, last -> StaffCursor.after(last).encode());
     }
 
     @Transactional
