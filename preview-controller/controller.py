@@ -17,9 +17,9 @@ NAMESPACE = "preview-lab"
 DATABASE_IMAGE = "postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb"
 # Each preview runs these three parts, in this order.
 COMPONENTS = {
-    "db": {"port": 5432, "port_name": "db", "user": 70, "memory": ("128Mi", "512Mi")},
-    "backend": {"port": 8080, "port_name": "http", "user": 10001, "memory": ("128Mi", "512Mi")},
-    "frontend": {"port": 8080, "port_name": "http", "user": 101, "memory": ("32Mi", "64Mi")},
+    "db": {"port": 5432, "port_name": "db", "user": 70, "cpu": "500m", "memory": ("128Mi", "512Mi")},
+    "backend": {"port": 8080, "port_name": "http", "user": 10001, "cpu": "2", "memory": ("128Mi", "512Mi")},
+    "frontend": {"port": 8080, "port_name": "http", "user": 101, "cpu": "500m", "memory": ("32Mi", "64Mi")},
 }
 api = None
 
@@ -132,7 +132,7 @@ def deployment(body, component, image, env=(), volumes=(), mounts=()):
     container = {
         "name": component, "image": image, "imagePullPolicy": "IfNotPresent",
         "ports": [{"name": settings["port_name"], "containerPort": settings["port"]}],
-        "resources": {"requests": {"cpu": "50m", "memory": memory_request}, "limits": {"cpu": "500m", "memory": memory_limit}},
+        "resources": {"requests": {"cpu": "50m", "memory": memory_request}, "limits": {"cpu": settings["cpu"], "memory": memory_limit}},
         "env": list(env), "volumeMounts": list(mounts),
         "securityContext": {"allowPrivilegeEscalation": False, "capabilities": {"drop": ["ALL"]}},
         **probes(component),

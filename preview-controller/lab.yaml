@@ -70,7 +70,7 @@ spec:
   hard:
     requests.cpu: '1'
     requests.memory: 1Gi
-    limits.cpu: '4'
+    limits.cpu: '7'
     limits.memory: 3Gi
     requests.storage: 1Gi
     persistentvolumeclaims: '4'
