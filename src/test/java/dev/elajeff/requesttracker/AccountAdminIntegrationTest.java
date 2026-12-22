@@ -16,9 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
-import dev.elajeff.requesttracker.security.AccountAdministration;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -26,11 +24,8 @@ import static org.junit.jupiter.api.Assertions.*;
         properties = {"server.servlet.session.cookie.secure=false", "demo.password=demo-password-for-tests",
                 "demo.owner=demo-owner"})
 class AccountAdminIntegrationTest extends SupportApiTest {
-    @Value("${local.server.port}") private int port;
     @Value("${demo.password}") private String demoPassword;
-    @Autowired private JsonMapper json;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private AccountAdministration accounts;
     @Autowired private TransactionTemplate transactions;
     @Autowired private PasswordEncoder passwords;
 
@@ -197,12 +192,8 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         assertEquals(403, send("PATCH", "/api/accounts/demo-requester/enabled", Map.of("enabled", false)).statusCode());
         assertEquals(403, send("PATCH", "/api/accounts/demo-requester/role", Map.of("role", "SUPPORT")).statusCode());
         assertEquals(403, send("PUT", "/api/accounts/demo-support/password", Map.of("password", password())).statusCode());
-        login("demo-support", demoPassword);
-    }
-
-    @Test
-    void demoOwnerPasswordCannotBeReset() throws Exception {
         assertEquals(403, send("PUT", "/api/accounts/demo-owner/password", Map.of("password", password())).statusCode());
+        login("demo-support", demoPassword);
     }
 
     @Test
@@ -312,14 +303,6 @@ class AccountAdminIntegrationTest extends SupportApiTest {
         assertEquals(200, response.statusCode(), response.body());
         return json.readTree(response.body());
     }
-
-    private ApiSession login(String name, String password) throws Exception {
-        var client = new ApiSession(port, json);
-        assertEquals(204, client.login(name, password).statusCode());
-        return client;
-    }
-
-    private String username() { return "user-" + UUID.randomUUID(); }
 
     private String password() { return UUID.randomUUID().toString(); }
 }
