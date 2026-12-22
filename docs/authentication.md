@@ -50,13 +50,7 @@ java -jar target/request-tracker.jar --accounts.action=enable --accounts.usernam
 
 The command line can create, disable and enable accounts. Resetting a password and changing a role are done from the dashboard.
 
-### Older requests
-
-Requests created before accounts existed have no owner, so only SUPPORT can see them. To give one to a requester:
-
-```sh
-java -jar target/request-tracker.jar --accounts.action=claim-legacy --accounts.username=bob --accounts.request-id=<request uuid>
-```
+Requests created before accounts existed have no owner, so only SUPPORT can see them.
 
 ## Sessions and CSRF
 

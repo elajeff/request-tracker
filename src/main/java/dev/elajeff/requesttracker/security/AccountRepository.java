@@ -73,11 +73,6 @@ public class AccountRepository implements UserDetailsService {
                 String.class);
     }
 
-    public Optional<UUID> lockActiveRequesterId(String username) {
-        return jdbc.query("SELECT id FROM login_accounts WHERE username = ? AND role = 'REQUESTER' AND enabled FOR UPDATE",
-                (row, number) -> row.getObject("id", UUID.class), username).stream().findFirst();
-    }
-
     public void deleteSessions(String username) {
         jdbc.update("DELETE FROM spring_session WHERE principal_name = ?", username);
     }

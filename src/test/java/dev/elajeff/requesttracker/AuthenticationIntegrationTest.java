@@ -15,7 +15,6 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.server.ResponseStatusException;
 import dev.elajeff.requesttracker.email.EmailSender;
 import dev.elajeff.requesttracker.requests.RequestEscalation;
 
@@ -250,20 +249,6 @@ class AuthenticationIntegrationTest extends RequestApiTest {
         assertEquals(400, requester.send("POST", path, "{\"body\":\"   \"}").statusCode());
         assertEquals(404, other.send("GET", path, null).statusCode());
         assertEquals(404, other.send("POST", path, "{\"body\":\"Not mine\"}").statusCode());
-    }
-
-    @Test
-    void legacyRequestCanBeClaimedOnceAndIsRecordedInHistory() throws Exception {
-        var requester = account("REQUESTER");
-        String username = requester.session().get("user").get("username").asString();
-        UUID id = UUID.randomUUID();
-        jdbc.update("INSERT INTO service_requests(id,title,description) VALUES (?, 'Legacy', 'Keep')", id);
-        accounts.claimLegacy(username, id);
-        assertEquals(200, requester.send("GET", "/api/requests/" + id, null).statusCode());
-        assertThrows(ResponseStatusException.class, () -> accounts.claimLegacy(username, id));
-        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM request_history WHERE request_id=?", Integer.class, id));
-        assertNull(jdbc.queryForObject("SELECT actor_username FROM request_history WHERE request_id=?", String.class, id));
-        assertTrue(jdbc.queryForObject("SELECT new_value FROM request_history WHERE request_id=?", String.class, id).startsWith(username + " ["));
     }
 
     @Test

@@ -1,7 +1,6 @@
 package dev.elajeff.requesttracker.security;
 
 import java.util.Arrays;
-import java.util.UUID;
 
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
@@ -28,7 +27,6 @@ public class AccountCommand implements ApplicationRunner {
                 case "create" -> create(username, option(args, "accounts.role"));
                 case "disable" -> administration.setEnabled(username, false);
                 case "enable" -> administration.setEnabled(username, true);
-                case "claim-legacy" -> administration.claimLegacy(username, UUID.fromString(option(args, "accounts.request-id")));
                 default -> throw new IllegalArgumentException("Unknown account action");
             }
             System.out.println("Account operation completed");
