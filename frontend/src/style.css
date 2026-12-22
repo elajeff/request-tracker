@@ -10,7 +10,7 @@
   font-size: 14px;
   font-weight: 400;
   --ink: #202b40;
-  --muted: #788398;
+  --muted: #626e85;
   --line: #e7ebf2;
   --line-dark: #dce3ee;
   --blue: #3459d7;
@@ -267,7 +267,7 @@ h1 {
 
 .stat-caption {
   margin-top: 9px;
-  color: #66738a;
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -439,7 +439,7 @@ details[open] > .request-summary::before {
 }
 
 .request-id {
-  color: #66738a;
+  color: var(--muted);
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12px;
 }
@@ -498,7 +498,7 @@ details[open] > .request-summary::before {
 
 .request-description {
   margin: 0 0 14px;
-  color: #66738a;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.7;
   overflow-wrap: anywhere;
@@ -510,7 +510,7 @@ details[open] > .request-summary::before {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 14px;
-  color: #66738a;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -631,7 +631,7 @@ details[open] > .request-summary::before {
 }
 
 .required {
-  color: #d54b56;
+  color: #bd4750;
 }
 
 .form-field input,
@@ -650,7 +650,7 @@ details[open] > .request-summary::before {
 
 .field-hint {
   align-self: flex-end;
-  color: #66738a;
+  color: var(--muted);
   font-size: 11px;
   font-weight: 400;
 }
@@ -660,7 +660,7 @@ details[open] > .request-summary::before {
   justify-content: space-between;
   gap: 15px;
   padding: 27px 3px 6px;
-  color: #66738a;
+  color: var(--muted);
   font-size: 11px;
 }
 
