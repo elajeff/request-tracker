@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { Api, SaveRequest, ServiceRequest, SupportStaff } from "./types";
 import { errorMessage, requestPriorities } from "./helpers";
 import { AssignmentForm } from "./AssignmentForm";
@@ -14,7 +14,8 @@ const nextStatuses = {
   RESOLVED: ["RESOLVED"],
 };
 
-export function RequestCard({
+// Memoised, so typing in the search box doesn't redraw every card.
+export const RequestCard = memo(function RequestCard({
   request,
   api,
   support,
@@ -171,4 +172,4 @@ export function RequestCard({
       </details>
     </article>
   );
-}
+});

@@ -179,17 +179,9 @@ export function useRequestQueue(
   });
   const upToDate = sameFilters(loadedFilters, current);
 
-  return {
-    requests,
-    assignees,
-    counts,
-    loading,
-    error,
-    hasMore: cursor !== null,
-    canLoadMore: cursor !== null && !loading && upToDate,
-    refresh: () => void fetchPage(current, null),
-    loadMore: () => void fetchPage(current, cursor),
-    edited(before: ServiceRequest, fields: Partial<ServiceRequest>) {
+  // Cards are memoised, so this has to stay the same function between renders.
+  const edited = useCallback(
+    (before: ServiceRequest, fields: Partial<ServiceRequest>) => {
       revision.current++;
       const loaded = latestRequests.current.find(
         (item) => item.id === before.id,
@@ -209,6 +201,20 @@ export function useRequestQueue(
         }));
       }
     },
+    [],
+  );
+
+  return {
+    requests,
+    assignees,
+    counts,
+    loading,
+    error,
+    hasMore: cursor !== null,
+    canLoadMore: cursor !== null && !loading && upToDate,
+    refresh: () => void fetchPage(current, null),
+    loadMore: () => void fetchPage(current, cursor),
+    edited,
     created(item: ServiceRequest) {
       revision.current++;
       const filters = latestFilters.current;
