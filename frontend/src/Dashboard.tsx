@@ -1,6 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Api, SupportStaff } from "./types";
-import { useRequestQueue, type QueueFilters } from "./useRequestQueue";
+import {
+  anyFilterSet,
+  useRequestQueue,
+  type QueueFilters,
+} from "./useRequestQueue";
 import { QueueFilterControls } from "./QueueFilterControls";
 import { RequestStats } from "./RequestStats";
 import { StaffManagement } from "./StaffManagement";
@@ -43,7 +47,7 @@ export function Dashboard({
       setDirectory((previous) => uniqueById([...previous, ...people])),
     [],
   );
-  const filtered = Object.values(filters).some(Boolean);
+  const filtered = anyFilterSet(filters);
   return (
     <main className="page">
       <header className="page-heading">

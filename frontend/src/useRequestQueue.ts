@@ -31,12 +31,8 @@ const countKey = {
   RESOLVED: "resolvedCount",
 } as const satisfies Record<RequestStatus, keyof RequestCounts>;
 
-const sameFilters = (a: QueueFilters | null, b: QueueFilters) =>
-  a !== null &&
-  a.query === b.query &&
-  a.staff === b.staff &&
-  a.status === b.status &&
-  a.urgency === b.urgency;
+export const anyFilterSet = (filters: QueueFilters) =>
+  Object.values(filters).some(Boolean);
 
 function queuePath(filters: QueueFilters, cursor: string | null) {
   const params = new URLSearchParams({ limit: "25", q: filters.query.trim() });
@@ -55,7 +51,7 @@ function queuePath(filters: QueueFilters, cursor: string | null) {
  */
 export function useRequestQueue(
   api: Api,
-  { query, staff, status, urgency }: QueueFilters,
+  current: QueueFilters,
   onConnection: (connected: boolean) => void,
 ) {
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
@@ -72,12 +68,7 @@ export function useRequestQueue(
   // Bumped on every local edit. A page requested before an edit is discarded
   // and fetched again, so it cannot put old field values back.
   const revision = useRef(0);
-  const latestFilters = useRef<QueueFilters>({
-    query,
-    staff,
-    status,
-    urgency,
-  });
+  const latestFilters = useRef(current);
   // A refresh can load a save before the save's response arrives. Saves check
   // this list, not the card's older copy, so they aren't applied twice.
   const latestRequests = useRef(requests);
@@ -133,7 +124,7 @@ export function useRequestQueue(
         setAssignees((previous) =>
           uniqueById([
             ...previous,
-            ...page.items.flatMap((item) =>
+            ...[...page.items, ...(urgentPage?.items ?? [])].flatMap((item) =>
               item.assigneeId
                 ? [
                     {
@@ -162,22 +153,17 @@ export function useRequestQueue(
   useEffect(() => () => onConnection(true), [onConnection]);
 
   useEffect(() => {
-    const timer = window.setTimeout(
-      () => void fetchPage({ query, staff, status, urgency }, null),
-      250,
-    );
+    const timer = window.setTimeout(() => void fetchPage(current, null), 250);
     return () => {
       window.clearTimeout(timer);
       inFlight.current?.abort();
     };
-  }, [fetchPage, query, staff, status, urgency]);
+  }, [fetchPage, current]);
 
-  const current = { query, staff, status, urgency };
   useEffect(() => {
     latestFilters.current = current;
     latestRequests.current = requests;
   });
-  const upToDate = sameFilters(loadedFilters, current);
 
   // Cards are memoised, so this has to stay the same function between renders.
   const edited = useCallback(
@@ -211,20 +197,14 @@ export function useRequestQueue(
     loading,
     error,
     hasMore: cursor !== null,
-    canLoadMore: cursor !== null && !loading && upToDate,
+    canLoadMore: cursor !== null && !loading && loadedFilters === current,
     refresh: () => void fetchPage(current, null),
     loadMore: () => void fetchPage(current, cursor),
     edited,
     created(item: ServiceRequest) {
       revision.current++;
       const filters = latestFilters.current;
-      if (
-        filters.query ||
-        filters.staff ||
-        filters.status ||
-        filters.urgency ||
-        !allUrgentLoaded.current
-      ) {
+      if (anyFilterSet(filters) || !allUrgentLoaded.current) {
         // A new request may not match the filters, or may belong below urgent
         // ones that aren't loaded. The server decides that.
         void fetchPage(filters, null);
