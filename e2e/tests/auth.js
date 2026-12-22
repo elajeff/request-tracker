@@ -45,3 +45,14 @@ export async function mutate(page, method, path, action, status = method === 'PO
   expect(response.status(), await response.text()).toBe(status);
   return status === 204 ? null : response.json();
 }
+
+export async function createRequest(page, title, description = 'Details') {
+  const form = page.getByRole('complementary', { name: 'Create request' });
+  const titleBox = form.getByRole('textbox', { name: /^Title/ });
+  await titleBox.fill(title);
+  await form.getByRole('textbox', { name: /^Description/ }).fill(description);
+  const created = await mutate(page, 'POST', '/api/requests',
+    () => form.getByRole('button', { name: 'Create request', exact: true }).click());
+  await expect(titleBox).toHaveValue('');
+  return created;
+}

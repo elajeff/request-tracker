@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, expand, loginApi, loginUi, mutate } from './auth.js';
+import { api, createRequest, expand, loginApi, loginUi, mutate } from './auth.js';
 
 const cards = page => page.getByRole('region', { name: 'Request queue' }).getByRole('article');
 const card = (page, title) => page.getByRole('article', { name: title, exact: true });
@@ -33,11 +33,7 @@ async function filter(page, value) {
 }
 
 async function create(page, title, description = 'Initial details') {
-  const form = page.getByRole('complementary', { name: 'Create request' });
-  await form.getByRole('textbox', { name: /^Title/ }).fill(title);
-  await form.getByRole('textbox', { name: /^Description/ }).fill(description);
-  const created = await mutate(page, 'POST', '/api/requests',
-    () => form.getByRole('button', { name: 'Create request', exact: true }).click());
+  const created = await createRequest(page, title, description);
   await expect(card(page, title)).toContainText(description);
   return created;
 }
