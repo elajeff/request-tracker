@@ -35,7 +35,7 @@ class AuthenticationIntegrationTest extends RequestApiTest {
         String username = username();
         String password = UUID.randomUUID().toString();
         accounts.create(username, "REQUESTER", password);
-        var login = client.login(username, password);
+        var login = client.login(username.toUpperCase(), password);
         assertEquals(204, login.statusCode());
         assertTrue(!initialCookie.equals(cookie(client)), "Login must rotate the session identifier");
         assertEquals(username, client.session().get("user").get("username").asString());
