@@ -166,8 +166,9 @@ public class ServiceRequestRepository {
     }
 
     public Optional<ServiceRequest> findByIdForUpdate(UUID id, UUID ownerId) {
-        return jdbc.query(SELECT_REQUEST + " WHERE r.id = ? AND (?::uuid IS NULL OR r.owner_id = ?) FOR UPDATE OF r",
-                ROW_MAPPER, id, ownerId, ownerId).stream().findFirst();
+        // Lock before reading: a joined query that waits for the lock returns the new assignee_id with the old staff row.
+        jdbc.queryForList("SELECT id FROM service_requests WHERE id = ? FOR UPDATE", id);
+        return findById(id, ownerId);
     }
 
     public void recordChange(UUID id, String field, String oldValue, String newValue, UUID actorId, String actorUsername) {
