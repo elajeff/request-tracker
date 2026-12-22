@@ -9,7 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import dev.elajeff.requesttracker.requests.ServiceRequestRepository;
+import dev.elajeff.requesttracker.history.HistoryField;
+import dev.elajeff.requesttracker.history.RequestHistoryRepository;
 import dev.elajeff.requesttracker.staff.StaffService;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -30,7 +31,7 @@ class ServiceRequestIntegrationTest extends SupportApiTest {
     private StaffService staff;
 
     @MockitoSpyBean
-    private ServiceRequestRepository repository;
+    private RequestHistoryRepository history;
 
     @Test
     void createdRequestCanBeRetrievedAndListed() throws Exception {
@@ -102,7 +103,7 @@ class ServiceRequestIntegrationTest extends SupportApiTest {
         UUID id = UUID.fromString(create(support, "Status test"));
         UUID alex = staff.create("Alex").id();
         doThrow(new IllegalStateException("History unavailable"))
-                .when(repository).recordChange(eq(id), eq("ASSIGNEE"), isNull(), eq("Alex [" + alex + "]"), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+                .when(history).recordChange(eq(id), eq(HistoryField.ASSIGNEE), isNull(), eq("Alex [" + alex + "]"), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         assertEquals(500, support.send("PATCH", "/api/requests/" + id + "/assignment", assignment(alex)).statusCode());
         assertTrue(read(support, "/api/requests/" + id).get("assignee").isNull());
         assertEquals(1, historyCount(id));

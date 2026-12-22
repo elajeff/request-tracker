@@ -25,10 +25,6 @@ public class ServiceRequestRepository {
                 row.getString("requester"));
     };
 
-    private static final RowMapper<RequestHistoryEntry> HISTORY_ROW_MAPPER = (row, number) -> new RequestHistoryEntry(
-            row.getLong("id"), row.getString("field"), row.getString("old_value"), row.getString("new_value"),
-            row.getTimestamp("changed_at").toInstant(), row.getString("actor_username"));
-
     private static final RowMapper<RequestComment> COMMENT_ROW_MAPPER = (row, number) -> new RequestComment(
             row.getLong("id"), row.getString("body"), row.getTimestamp("created_at").toInstant(),
             row.getString("author_username"));
@@ -169,29 +165,6 @@ public class ServiceRequestRepository {
         // Lock before reading: a joined query that waits for the lock returns the new assignee_id with the old staff row.
         jdbc.queryForList("SELECT id FROM service_requests WHERE id = ? FOR UPDATE", id);
         return findById(id, ownerId);
-    }
-
-    /** Adds a STAFF entry to each unresolved request assigned to this person. */
-    public void recordStaffChange(UUID staffId, String staffLabel, String change, UUID actorId, String actorUsername) {
-        jdbc.update("""
-                INSERT INTO request_history (request_id, field, old_value, new_value, actor_account_id, actor_username)
-                SELECT id, 'STAFF', ?, ?, ?, ? FROM service_requests WHERE assignee_id = ? AND status <> 'RESOLVED'
-                """, staffLabel, change, actorId, actorUsername, staffId);
-    }
-
-    public void recordChange(UUID id, String field, String oldValue, String newValue, UUID actorId, String actorUsername) {
-        jdbc.update("""
-                INSERT INTO request_history (request_id, field, old_value, new_value, actor_account_id, actor_username)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """, id, field, oldValue, newValue, actorId, actorUsername);
-    }
-
-    public List<RequestHistoryEntry> findHistory(UUID id, Long beforeId, int limit) {
-        return jdbc.query("""
-                SELECT id, field, old_value, new_value, changed_at, actor_username
-                FROM request_history WHERE request_id = ? AND (?::bigint IS NULL OR id < ?)
-                ORDER BY id DESC LIMIT ?
-                """, HISTORY_ROW_MAPPER, id, beforeId, beforeId, limit);
     }
 
     public List<RequestComment> findComments(UUID id, Long beforeId, int limit) {

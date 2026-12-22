@@ -13,6 +13,9 @@ import org.springframework.web.server.ResponseStatusException;
 import dev.elajeff.requesttracker.Page;
 import dev.elajeff.requesttracker.PageLimit;
 import dev.elajeff.requesttracker.email.EmailOutbox;
+import dev.elajeff.requesttracker.history.HistoryField;
+import dev.elajeff.requesttracker.history.RequestHistoryEntry;
+import dev.elajeff.requesttracker.history.RequestHistoryRepository;
 import dev.elajeff.requesttracker.security.Account;
 import dev.elajeff.requesttracker.security.CurrentAccount;
 import dev.elajeff.requesttracker.staff.StaffService;
@@ -22,13 +25,15 @@ import dev.elajeff.requesttracker.staff.SupportStaff;
 public class ServiceRequestService {
 
     private final ServiceRequestRepository repository;
+    private final RequestHistoryRepository history;
     private final StaffService staffService;
     private final CurrentAccount currentAccount;
     private final EmailOutbox emails;
 
-    public ServiceRequestService(ServiceRequestRepository repository, StaffService staffService, CurrentAccount currentAccount,
-            EmailOutbox emails) {
+    public ServiceRequestService(ServiceRequestRepository repository, RequestHistoryRepository history,
+            StaffService staffService, CurrentAccount currentAccount, EmailOutbox emails) {
         this.repository = repository;
+        this.history = history;
         this.staffService = staffService;
         this.currentAccount = currentAccount;
         this.emails = emails;
@@ -42,7 +47,7 @@ public class ServiceRequestService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only support may set priority");
         }
         ServiceRequest created = repository.create(title.strip(), description.strip(), selectedPriority, account.id());
-        recordChange(account, created.id(), "CREATED", null, created.title());
+        recordChange(account, created.id(), HistoryField.CREATED, null, created.title());
         return created;
     }
 
@@ -86,8 +91,8 @@ public class ServiceRequestService {
                     "Request details changed. Copy your edits, cancel, then refresh and reopen the editor.");
         }
         repository.updateDetails(id, newTitle, newDescription);
-        recordChange(account, id, "TITLE", current.title(), newTitle);
-        recordChange(account, id, "DESCRIPTION", current.description(), newDescription);
+        recordChange(account, id, HistoryField.TITLE, current.title(), newTitle);
+        recordChange(account, id, HistoryField.DESCRIPTION, current.description(), newDescription);
         return findVisible(account, id);
     }
 
@@ -112,7 +117,7 @@ public class ServiceRequestService {
         if (current.status() == ServiceRequestStatus.NEW) {
             repository.recordFirstResponse(id);
         }
-        recordChange(account, id, "STATUS", current.status().name(), status.name());
+        recordChange(account, id, HistoryField.STATUS, current.status().name(), status.name());
         emails.queueForOwner(id, account.id(), current.title(), "Support changed your request \"" + current.title()
                 + "\" to " + status.name().replace('_', ' ').toLowerCase(Locale.ROOT) + ".\n\nRequest ID: " + id);
         return findVisible(account, id);
@@ -126,7 +131,7 @@ public class ServiceRequestService {
             return current;
         }
         repository.updatePriority(id, priority);
-        recordChange(account, id, "PRIORITY", current.priority().name(), priority.name());
+        recordChange(account, id, HistoryField.PRIORITY, current.priority().name(), priority.name());
         return findVisible(account, id);
     }
 
@@ -146,7 +151,7 @@ public class ServiceRequestService {
             }
         }
         repository.updateAssignment(id, staffId);
-        recordChange(account, id, "ASSIGNEE", SupportStaff.historyLabel(current.assignee(), current.assigneeId()),
+        recordChange(account, id, HistoryField.ASSIGNEE, SupportStaff.historyLabel(current.assignee(), current.assigneeId()),
                 selected == null ? null : SupportStaff.historyLabel(selected.name(), selected.id()));
         return findVisible(account, id);
     }
@@ -155,7 +160,7 @@ public class ServiceRequestService {
         PageLimit.validate(limit);
         Long beforeId = parseCursor(cursor, "history");
         findById(id);
-        List<RequestHistoryEntry> rows = repository.findHistory(id, beforeId, limit + 1);
+        List<RequestHistoryEntry> rows = history.findPage(id, beforeId, limit + 1);
         List<RequestHistoryEntry> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
         return new Page<>(items, rows.size() > limit ? Long.toString(items.getLast().id()) : null);
     }
@@ -210,9 +215,9 @@ public class ServiceRequestService {
                 .orElseThrow(() -> notFound(id));
     }
 
-    private void recordChange(Account actor, UUID id, String field, String before, String after) {
+    private void recordChange(Account actor, UUID id, HistoryField field, String before, String after) {
         if (!Objects.equals(before, after)) {
-            repository.recordChange(id, field, before, after, actor.id(), actor.username());
+            history.recordChange(id, field, before, after, actor.id(), actor.username());
         }
     }
 }
