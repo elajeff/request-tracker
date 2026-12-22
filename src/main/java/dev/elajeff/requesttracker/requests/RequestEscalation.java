@@ -9,6 +9,8 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.elajeff.requesttracker.history.HistoryField;
+import dev.elajeff.requesttracker.history.RequestHistoryRepository;
 import dev.elajeff.requesttracker.security.AccountAdministration;
 
 /**
@@ -24,10 +26,13 @@ public class RequestEscalation {
     private static final int REQUESTS_PER_RUN = 100;
 
     private final ServiceRequestRepository repository;
+    private final RequestHistoryRepository history;
     private final AtomicInteger urgentRequests;
 
-    public RequestEscalation(ServiceRequestRepository repository, MeterRegistry meters) {
+    public RequestEscalation(ServiceRequestRepository repository, RequestHistoryRepository history,
+            MeterRegistry meters) {
         this.repository = repository;
+        this.history = history;
         this.urgentRequests = meters.gauge("service.requests.urgent", new AtomicInteger());
     }
 
@@ -37,14 +42,14 @@ public class RequestEscalation {
         for (ServiceRequest request : repository.findOverdueForUpdate(REQUESTS_PER_RUN)) {
             if (request.priority() == ServiceRequestPriority.HIGH) {
                 repository.markUrgent(request.id());
-                repository.recordChange(request.id(), "URGENT", "No", "Yes",
+                history.recordChange(request.id(), HistoryField.URGENT, "No", "Yes",
                         null, AccountAdministration.SYSTEM_USERNAME);
             } else {
                 ServiceRequestPriority raised = request.priority() == ServiceRequestPriority.LOW
                         ? ServiceRequestPriority.MEDIUM : ServiceRequestPriority.HIGH;
                 // Starts a new respond-by window, see V10.
                 repository.updatePriority(request.id(), raised);
-                repository.recordChange(request.id(), "PRIORITY", request.priority().name(), raised.name(),
+                history.recordChange(request.id(), HistoryField.PRIORITY, request.priority().name(), raised.name(),
                         null, AccountAdministration.SYSTEM_USERNAME);
             }
         }

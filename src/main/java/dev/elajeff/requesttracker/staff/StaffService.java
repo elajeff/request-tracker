@@ -10,19 +10,19 @@ import org.springframework.web.server.ResponseStatusException;
 
 import dev.elajeff.requesttracker.Page;
 import dev.elajeff.requesttracker.PageLimit;
-import dev.elajeff.requesttracker.requests.ServiceRequestRepository;
+import dev.elajeff.requesttracker.history.RequestHistoryRepository;
 import dev.elajeff.requesttracker.security.Account;
 import dev.elajeff.requesttracker.security.CurrentAccount;
 
 @Service
 public class StaffService {
     private final StaffRepository repository;
-    private final ServiceRequestRepository requests;
+    private final RequestHistoryRepository history;
     private final CurrentAccount currentAccount;
 
-    public StaffService(StaffRepository repository, ServiceRequestRepository requests, CurrentAccount currentAccount) {
+    public StaffService(StaffRepository repository, RequestHistoryRepository history, CurrentAccount currentAccount) {
         this.repository = repository;
-        this.requests = requests;
+        this.history = history;
         this.currentAccount = currentAccount;
     }
 
@@ -62,7 +62,7 @@ public class StaffService {
 
     private void recordOnAssignedRequests(SupportStaff person, String change) {
         Account account = currentAccount.required();
-        requests.recordStaffChange(person.id(), SupportStaff.historyLabel(person.name(), person.id()), change,
+        history.recordStaffChange(person.id(), SupportStaff.historyLabel(person.name(), person.id()), change,
                 account.id(), account.username());
     }
 

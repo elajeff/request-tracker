@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import dev.elajeff.requesttracker.Page;
+import dev.elajeff.requesttracker.history.RequestHistoryEntry;
 
 @RestController
 @RequestMapping("/api/requests")
