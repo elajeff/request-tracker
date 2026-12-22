@@ -620,6 +620,10 @@ details[open] > .request-summary::before {
   gap: 17px;
 }
 
+.new-request {
+  display: none;
+}
+
 .form-field {
   gap: 8px;
   color: #47546b;
@@ -774,6 +778,24 @@ details[open] > .request-summary::before {
 
   .create-panel form {
     grid-template-columns: 1fr;
+  }
+
+  .create-icon,
+  .create-panel h2,
+  .create-intro {
+    display: none;
+  }
+
+  .new-request {
+    display: inline-flex;
+  }
+
+  .new-request[aria-expanded="true"] {
+    margin-bottom: 17px;
+  }
+
+  #create-form:not(.open) {
+    display: none;
   }
 
   .page-footer {

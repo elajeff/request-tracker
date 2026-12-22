@@ -276,6 +276,12 @@ test('dashboard desktop and narrow layouts retain labels and keyboard focus', as
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: `/results/dashboard-${name}.png`, fullPage: true });
   }
+  const newTitle = page.getByRole('complementary', { name: 'Create request' }).getByRole('textbox', { name: /^Title/ });
+  await expect(newTitle).toBeHidden();
+  await page.getByRole('button', { name: 'New request' }).focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(newTitle).toBeFocused();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: 'Username', exact: true }).focus();
