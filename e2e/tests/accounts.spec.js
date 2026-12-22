@@ -40,6 +40,9 @@ test('support creates an account and changes its status, role and password', asy
   await expect(page.getByRole('alert')).toContainText('Role save failed');
   await expect(role).toHaveValue('SUPPORT');
 
+  // Searched before any edit, since a new search would rebuild the row.
+  await page.getByRole('searchbox', { name: 'Search accounts' }).fill(username);
+  await expect(page.getByText(/^1 accounts shown/)).toBeVisible();
   const email = row.getByRole('textbox', { name: `Email for ${username}` });
   await email.fill(`${username}@example.com`);
   await mutate(page, 'PUT', `/api/accounts/${username}/email`, () => email.press('Enter'));
@@ -50,8 +53,6 @@ test('support creates an account and changes its status, role and password', asy
   const changed = await page.request.put(`/api/accounts/${username}/email`,
     { headers: await csrfHeaders(page.request), data: { email: `moved-${username}@example.com` } });
   expect(changed.ok(), await changed.text()).toBeTruthy();
-  await page.getByRole('searchbox', { name: 'Search accounts' }).fill(username);
-  await expect(page.getByText(/^1 accounts shown/)).toBeVisible();
   await page.getByRole('button', { name: 'Refresh accounts' }).click();
   await expect(email).toHaveValue(`moved-${username}@example.com`);
   await expect(page.getByRole('button', { name: 'Refresh accounts' })).toBeFocused();
