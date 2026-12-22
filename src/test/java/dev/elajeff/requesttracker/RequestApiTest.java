@@ -1,5 +1,6 @@
 package dev.elajeff.requesttracker;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -20,6 +21,10 @@ abstract class RequestApiTest {
         String name = username();
         String password = UUID.randomUUID().toString();
         accounts.create(name, role, password);
+        return login(name, password);
+    }
+
+    protected ApiSession login(String name, String password) throws Exception {
         var client = new ApiSession(port, json);
         assertEquals(204, client.login(name, password).statusCode());
         return client;
@@ -35,6 +40,10 @@ abstract class RequestApiTest {
         var response = client.send("GET", path, null);
         assertEquals(200, response.statusCode(), response.body());
         return json.readTree(response.body());
+    }
+
+    protected List<String> ids(JsonNode page) {
+        return page.get("items").valueStream().map(item -> item.get("id").asString()).toList();
     }
 
     protected String username() { return "user-" + UUID.randomUUID(); }

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { csrfHeaders, expand, loginApi, loginUi, mutate, signIn } from './auth.js';
+import { createRequest, csrfHeaders, expand, loginApi, loginUi, mutate, signIn } from './auth.js';
 
 const mailpit = 'http://mailpit:8025/api/v1';
 
@@ -16,11 +16,7 @@ test('a requester with an email gets mail when support comments and changes the 
   expect(account.status()).toBe(201);
 
   await signIn(page, username, password);
-  const form = page.getByRole('complementary', { name: 'Create request' });
-  await form.getByRole('textbox', { name: /^Title/ }).fill(title);
-  await form.getByRole('textbox', { name: /^Description/ }).fill('Nothing prints since this morning');
-  const created = await mutate(page, 'POST', '/api/requests',
-    () => form.getByRole('button', { name: 'Create request', exact: true }).click());
+  const created = await createRequest(page, title, 'Nothing prints since this morning');
   const card = page.getByRole('article', { name: title, exact: true });
   await expect(card.getByText(/^Respond by /)).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();

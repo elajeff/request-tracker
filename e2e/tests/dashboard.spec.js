@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { api, expand, loginApi, loginUi, csrfHeaders } from './auth.js';
+import { api, createRequest, expand, loginApi, loginUi, csrfHeaders } from './auth.js';
 
 async function seed(request, title) {
   await loginApi(request);
@@ -408,15 +408,6 @@ test('a waiting request shows its respond-by time and urgency until support answ
   await expect(respondBy(started)).toHaveCount(0);
 });
 
-async function create(page, title) {
-  const form = page.getByRole('complementary', { name: 'Create request' });
-  await form.getByRole('textbox', { name: /^Title/ }).fill(title);
-  await form.getByRole('textbox', { name: /^Description/ }).fill('Just created');
-  await form.getByRole('button', { name: 'Create request', exact: true }).click();
-  await expect(page.locator('#create-notice')).toContainText('Request created');
-  await expect(form.getByRole('textbox', { name: /^Title/ })).toHaveValue('');
-}
-
 test('a new request goes below urgent ones, and support can list only urgent ones', async ({ page, request }) => {
   const token = 'dashboard-urgent-order';
   const row = await seed(request, `${token} waiting`);
@@ -424,14 +415,14 @@ test('a new request goes below urgent ones, and support can list only urgent one
   await loginUi(page);
   const titles = page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
   await expect(titles.first()).toHaveText(row.title);
-  await create(page, `${token} second`);
+  await createRequest(page, `${token} second`);
   await expect(titles.nth(0)).toHaveText(row.title);
   await expect(titles.nth(1)).toHaveText(`${token} second`);
 
   // No request in this stack is old enough to be urgent, so the server's urgent list is empty.
   await page.getByRole('combobox', { name: 'Filter by urgency' }).selectOption({ label: 'Urgent only' });
   await expect(page.getByText('0 matching requests loaded')).toBeVisible();
-  await create(page, `${token} third`);
+  await createRequest(page, `${token} third`);
   await expect(page.getByText('0 matching requests loaded')).toBeVisible();
   await expect(page.getByRole('article', { name: `${token} third` })).toHaveCount(0);
 });
@@ -470,20 +461,20 @@ test('a new request is not placed above urgent ones still to load, and a new fil
   const titles = page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
   const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
   await expect(titles).toHaveText([urgent.title]);
-  await create(page, `${token} first`);
+  await createRequest(page, `${token} first`);
   await expect(titles).toHaveText([urgent.title, `${token} first`]);
 
   // More to load after a page of urgent requests only, so there can be urgent ones still to come.
   loaded = { items: [urgent], nextCursor: 'more' };
   await refresh.click();
   await expect(titles).toHaveText([urgent.title]);
-  await create(page, `${token} second`);
+  await createRequest(page, `${token} second`);
   await expect(titles).toHaveText([urgent.title]);
 
   loaded = { items: [urgent, waiting], nextCursor: 'more' };
   await refresh.click();
   await expect(titles).toHaveText([urgent.title, waiting.title]);
-  await create(page, `${token} third`);
+  await createRequest(page, `${token} third`);
   await expect(titles).toHaveText([urgent.title, `${token} third`, waiting.title]);
 
   // With the clock paused the urgent list is never asked for, so the cursor is still the other list's.

@@ -49,14 +49,9 @@ class ApiSession {
 
     private HttpResponse<String> send(String method, String path, String body, String contentType) throws Exception {
         var request = HttpRequest.newBuilder(URI.create(base + path)).header("Content-Type", contentType)
-                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body)).build();
-        return send(request, HttpResponse.BodyHandlers.ofString());
-    }
-
-    <T> HttpResponse<T> send(HttpRequest original, HttpResponse.BodyHandler<T> handler) throws Exception {
-        var request = HttpRequest.newBuilder(original, (name, value) -> !name.equalsIgnoreCase("X-CSRF-TOKEN"));
-        if (!original.method().equals("GET") && csrf != null) request.header("X-CSRF-TOKEN", csrf);
-        return client.send(request.build(), handler);
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(body));
+        if (!method.equals("GET") && csrf != null) request.header("X-CSRF-TOKEN", csrf);
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private String encode(String value) {

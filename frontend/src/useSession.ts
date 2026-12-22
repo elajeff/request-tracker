@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api, SessionView } from "./types";
-import { errorMessage } from "./helpers";
 
 const CONNECTING = "Connecting…";
 const STILL_CONNECTING =
@@ -33,7 +32,7 @@ export function useSession() {
       });
       if (sequence !== refreshSequence.current || startedIn !== epoch.current)
         return;
-      if (!response.ok) throw new Error(CONNECT_FAILED);
+      if (!response.ok) throw new Error();
       const loaded: SessionView = await response.json();
       if (sequence !== refreshSequence.current || startedIn !== epoch.current)
         return;
@@ -46,13 +45,13 @@ export function useSession() {
           ? "Enter your username and password."
           : previous,
       );
-    } catch (error) {
+    } catch {
       if (sequence === refreshSequence.current && startedIn === epoch.current) {
         if (!current.current?.user) {
           current.current = null;
           setSession(null);
         }
-        setNotice(errorMessage(error));
+        setNotice(CONNECT_FAILED);
       }
     }
   }, [clear]);

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { expand, loginApi, loginUi, csrfHeaders } from './auth.js';
+import { createRequest, expand, loginApi, loginUi, csrfHeaders } from './auth.js';
 
 test('requester owns persisted details and history while support alone manages the request', async ({ page, request }) => {
   await loginApi(request);
@@ -8,14 +8,7 @@ test('requester owns persisted details and history while support alone manages t
   await expect(page.getByRole('combobox', { name: 'Filter by assigned staff' })).toBeHidden();
   const form = page.getByRole('complementary', { name: 'Create request' });
   await expect(form.getByRole('combobox', { name: 'Priority', exact: true })).toBeHidden();
-  await form.getByRole('textbox', { name: /^Title/ }).fill('e2e-private requester');
-  await form.getByRole('textbox', { name: /^Description/ }).fill('Requester details');
-  const [createdResponse] = await Promise.all([
-    page.waitForResponse(response => new URL(response.url()).pathname === '/api/requests' && response.request().method() === 'POST'),
-    form.getByRole('button', { name: 'Create request', exact: true }).click(),
-  ]);
-  expect(createdResponse.status()).toBe(201);
-  const created = await createdResponse.json();
+  const created = await createRequest(page, 'e2e-private requester', 'Requester details');
   const card = page.getByRole('article', { name: created.title, exact: true });
   await expect(card).toContainText('Requester details');
   await expect(card).not.toContainText('Requested by');
@@ -79,6 +72,15 @@ test('the sign-in page says when the backend is slow to answer', async ({ page }
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
 });
 
+test('the sign-in page drops the connection error once it reconnects', async ({ page }) => {
+  await page.route('**/api/session', route => route.abort());
+  await page.goto('/');
+  await expect(page.getByText('Could not connect. Use Retry connection.', { exact: true })).toBeVisible();
+  await page.unroute('**/api/session');
+  await page.getByRole('button', { name: 'Retry connection' }).click();
+  await expect(page.getByText('Enter your username and password.', { exact: true })).toBeVisible();
+});
+
 test('the public route does not expose actuator endpoints', async ({ request }) => {
   for (const path of ['/actuator/health', '/actuator/prometheus']) {
     expect((await request.get(path)).status(), path).toBe(404);
@@ -93,14 +95,7 @@ test('nginx passes the request ID through to the backend', async ({ request }) =
 test('requester keeps an open edit form when support moves the request on', async ({ page, request }) => {
   await loginApi(request);
   await loginUi(page, 'REQUESTER');
-  const form = page.getByRole('complementary', { name: 'Create request' });
-  await form.getByRole('textbox', { name: /^Title/ }).fill('e2e-draft kept');
-  await form.getByRole('textbox', { name: /^Description/ }).fill('Original details');
-  const [createdResponse] = await Promise.all([
-    page.waitForResponse(response => new URL(response.url()).pathname === '/api/requests' && response.request().method() === 'POST'),
-    form.getByRole('button', { name: 'Create request', exact: true }).click(),
-  ]);
-  const created = await createdResponse.json();
+  const created = await createRequest(page, 'e2e-draft kept', 'Original details');
   const card = page.getByRole('article', { name: created.title, exact: true });
   await expand(card);
   await card.getByRole('button', { name: `Edit details for ${created.title}` }).click();

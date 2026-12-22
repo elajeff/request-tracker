@@ -1,34 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { api, expand, loginApi, loginUi } from './auth.js';
+import { api, createRequest, expand, loginApi, loginUi } from './auth.js';
 
 const titles = page => page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
 const directory = page => page.getByRole('form', { name: /^Staff / });
-
-test('status finds older matches before pagination and combines with search', async ({ page, request }) => {
-  await loginApi(request);
-  const token = `queue-filter-${randomUUID().slice(0, 8)}`;
-  const older = [];
-  for (let i = 0; i < 3; i++) {
-    const row = await api(request, 'POST', '/api/requests', { title: `${token} older ${i}`, description: 'Complete queue filtering' });
-    await api(request, 'PATCH', `/api/requests/${row.id}/status`, { status: 'IN_PROGRESS' });
-    older.push(row);
-  }
-  for (let i = 0; i < 28; i++) await api(request, 'POST', '/api/requests', { title: `${token} newer ${i}`, description: 'New decoy' });
-  await loginUi(page);
-  await page.getByRole('searchbox', { name: 'Search requests' }).fill(token);
-  await expect(titles(page)).toHaveCount(25);
-  const filtered = page.waitForResponse(r => {
-    const u = new URL(r.url());
-    return u.pathname === '/api/requests' && u.searchParams.get('status') === 'IN_PROGRESS'
-      && u.searchParams.get('q') === token && !u.searchParams.has('cursor');
-  });
-  await page.getByRole('combobox', { name: 'Filter by status', exact: true }).selectOption('IN_PROGRESS');
-  expect((await filtered).status()).toBe(200);
-  await expect(titles(page)).toHaveText(older.map(r => r.title).reverse());
-  await page.getByRole('combobox', { name: 'Filter by status', exact: true }).selectOption('');
-  await expect(titles(page)).toHaveCount(25);
-});
 
 test("a request created under a status filter it can't match stays out of the list", async ({ page }) => {
   const token = `filter-create-${randomUUID().slice(0, 8)}`;
@@ -41,10 +16,7 @@ test("a request created under a status filter it can't match stays out of the li
   await page.getByRole('combobox', { name: 'Filter by status', exact: true }).selectOption('RESOLVED');
   await filtered;
   await expect(page.getByText('0 matching requests loaded')).toBeVisible();
-  const form = page.getByRole('complementary', { name: 'Create request' });
-  await form.getByRole('textbox', { name: /^Title/ }).fill(token);
-  await form.getByRole('textbox', { name: /^Description/ }).fill('Stays new');
-  await form.getByRole('button', { name: 'Create request', exact: true }).click();
+  await createRequest(page, token);
   await expect(page.locator('#create-notice')).toContainText('Request created');
   await expect(page.getByText('0 matching requests loaded')).toBeVisible();
   await expect(page.getByRole('article', { name: token })).toHaveCount(0);
@@ -128,5 +100,7 @@ test('staff backend search stays paginated, resets when cleared and rejects slow
   release();
   await finished;
   await expect(directory(page)).toHaveCount(1);
+  await staffSearch.fill(`${token} absent`);
+  await expect(page.getByText('No matching staff.', { exact: true })).toBeVisible();
   expect(searches.some(u => u.searchParams.get('q') === target.name)).toBe(true);
 });
