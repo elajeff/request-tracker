@@ -287,7 +287,7 @@ test('search and staff filters paginate queue and history without shifts or dupl
 
   const before = await api(request, 'GET', `/api/requests/${oldest.id}/history?limit=100`);
   const values = before.items.map(entry => entry.field === 'CREATED' ? `Created: ${entry.newValue}`
-    : `${entry.oldValue ?? 'Unassigned'} → ${entry.newValue ?? 'Unassigned'}`);
+    : `${entry.oldValue ?? 'Unassigned'} → ${entry.newValue?.replace(/ \[[0-9a-f-]{36}\]$/, '') ?? 'Unassigned'}`);
   expect(before.items).toHaveLength(28);
   const item = card(page, oldest.title);
   await expand(item);

@@ -10,13 +10,20 @@ import org.springframework.web.server.ResponseStatusException;
 
 import dev.elajeff.requesttracker.Page;
 import dev.elajeff.requesttracker.PageLimit;
+import dev.elajeff.requesttracker.requests.ServiceRequestRepository;
+import dev.elajeff.requesttracker.security.Account;
+import dev.elajeff.requesttracker.security.CurrentAccount;
 
 @Service
 public class StaffService {
     private final StaffRepository repository;
+    private final ServiceRequestRepository requests;
+    private final CurrentAccount currentAccount;
 
-    public StaffService(StaffRepository repository) {
+    public StaffService(StaffRepository repository, ServiceRequestRepository requests, CurrentAccount currentAccount) {
         this.repository = repository;
+        this.requests = requests;
+        this.currentAccount = currentAccount;
     }
 
     public SupportStaff create(String name) {
@@ -42,6 +49,11 @@ public class StaffService {
         SupportStaff current = requireForUpdate(id);
         if (active && current.name().isBlank()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Rename blank legacy staff before activation");
+        }
+        if (current.active() != active) {
+            Account account = currentAccount.required();
+            requests.recordStaffChange(id, SupportStaff.historyLabel(current.name(), id),
+                    active ? "REACTIVATED" : "DEACTIVATED", account.id(), account.username());
         }
         return repository.setActive(id, active);
     }

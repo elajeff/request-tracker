@@ -72,8 +72,8 @@ class StaffIntegrationTest extends SupportApiTest {
         String assigned = request("Assigned");
         String other = request("Other");
         assign(assigned, person, 200);
-        long historyBefore = historyCount(assigned);
         active(person, false);
+        long historyBefore = historyCount(assigned);
         JsonNode retained = ok("GET", "/api/requests/" + assigned, null, 200);
         assertEquals(person, retained.get("assigneeId").asString());
         assertFalse(retained.get("assigneeActive").asBoolean());
@@ -94,6 +94,36 @@ class StaffIntegrationTest extends SupportApiTest {
                 Map.of("staffId", person, "unassign", true), Map.of("staffId", "bad"))) {
             assertEquals(400, send("PATCH", "/api/requests/" + other + "/assignment", body).statusCode());
         }
+    }
+
+    @Test
+    void deactivationAndReactivationAreRecordedOnUnresolvedRequestsOfThatPerson() throws Exception {
+        String person = staff("Leaving staff").get("id").asString();
+        String open = request("Still open");
+        String resolved = request("Finished");
+        String someoneElses = request("Someone else's");
+        assign(open, person, 200);
+        assign(resolved, person, 200);
+        assign(someoneElses, staff("Staying staff").get("id").asString(), 200);
+        for (String status : List.of("IN_PROGRESS", "RESOLVED")) {
+            ok("PATCH", "/api/requests/" + resolved + "/status", Map.of("status", status), 200);
+        }
+        long resolvedBefore = historyCount(resolved);
+        long otherBefore = historyCount(someoneElses);
+
+        active(person, false);
+        active(person, false);
+        active(person, true);
+
+        JsonNode entries = history(open).get("items");
+        assertEquals("REACTIVATED", entries.get(0).get("newValue").asString());
+        assertEquals("STAFF", entries.get(1).get("field").asString());
+        assertEquals("Leaving staff [" + person + "]", entries.get(1).get("oldValue").asString());
+        assertEquals("DEACTIVATED", entries.get(1).get("newValue").asString());
+        assertTrue(entries.get(1).get("actorUsername").asString().startsWith("user-"));
+        assertEquals("ASSIGNEE", entries.get(2).get("field").asString());
+        assertEquals(resolvedBefore, historyCount(resolved));
+        assertEquals(otherBefore, historyCount(someoneElses));
     }
 
     @Test
