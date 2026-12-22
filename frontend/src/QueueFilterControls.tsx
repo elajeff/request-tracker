@@ -1,6 +1,7 @@
 import type { SupportStaff } from "./types";
 import type { QueueFilters } from "./useRequestQueue";
-import { compareStaff, label, requestStatuses, staffLabel } from "./helpers";
+import { Options } from "./Options";
+import { compareStaff, requestStatuses, staffLabel } from "./helpers";
 
 export function QueueFilterControls({
   filters,
@@ -39,11 +40,7 @@ export function QueueFilterControls({
           }
         >
           <option value="">All statuses</option>
-          {requestStatuses.map((value) => (
-            <option key={value} value={value}>
-              {label(value)}
-            </option>
-          ))}
+          <Options values={requestStatuses} />
         </select>
       </label>
       {support && (

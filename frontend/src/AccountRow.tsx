@@ -1,6 +1,8 @@
 import { useState } from "react";
 
 import type { Account, Role } from "./types";
+import { Options } from "./Options";
+import { label, roles } from "./helpers";
 
 export function AccountRow({
   account,
@@ -43,7 +45,7 @@ export function AccountRow({
       <small>
         {[
           own ? `${account.username} (you)` : account.username,
-          account.role === "SUPPORT" ? "Support" : "Requester",
+          label(account.role),
           account.enabled ? "Active" : "Disabled",
           ...(account.locked ? ["Locked in the demo"] : []),
         ].join(" · ")}
@@ -57,8 +59,7 @@ export function AccountRow({
             disabled={disabled}
             onChange={(event) => setRoleChoice(event.target.value as Role)}
           >
-            <option value="REQUESTER">Requester</option>
-            <option value="SUPPORT">Support</option>
+            <Options values={roles} />
           </select>
           <button
             className="button button-secondary"

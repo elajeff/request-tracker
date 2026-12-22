@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { usePagedList } from "./usePagedList";
 
 /** The search box, messages and paging buttons around the rows of a paged list. */
-export function ListPanel<T>({
+export function ListPanel<T extends { id: string }>({
   list,
   name,
   savingName = name,

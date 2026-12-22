@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { errorMessage, label, requestPriorities } from "./helpers";
+import { Options } from "./Options";
+import { errorMessage, requestPriorities } from "./helpers";
 import type { Api, ServiceRequest } from "./types";
 import { useDraft } from "./useDraft";
 
@@ -109,11 +110,7 @@ export function CreateRequest({
                 setDraft({ ...draft, priority: event.target.value })
               }
             >
-              {requestPriorities.map((value) => (
-                <option key={value} value={value}>
-                  {label(value)}
-                </option>
-              ))}
+              <Options values={requestPriorities} />
             </select>
           </label>
         )}

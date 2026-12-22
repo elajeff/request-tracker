@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { SaveRequest, ServiceRequest } from "./types";
-import { label } from "./helpers";
+import { Options } from "./Options";
 
 /** The status or priority select, with a Save button once another value is picked. */
 export function SaveSelect({
@@ -41,11 +41,7 @@ export function SaveSelect({
           disabled={busy || options.length === 1}
           onChange={(event) => setChoice(event.target.value)}
         >
-          {options.map((value) => (
-            <option key={value} value={value}>
-              {label(value)}
-            </option>
-          ))}
+          <Options values={options} />
         </select>
       </label>
       {pending && (

@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { Account, Api, Role } from "./types";
 import { AccountRow } from "./AccountRow";
 import { ListPanel } from "./ListPanel";
+import { Options } from "./Options";
+import { roles } from "./helpers";
 import { usePagedList } from "./usePagedList";
 
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,63}$/;
@@ -14,7 +16,8 @@ interface Props {
   onOwnSessionEnded: () => void;
 }
 
-const accountUsername = (account: Account) => account.username;
+const compare = (a: Account, b: Account) =>
+  a.username.localeCompare(b.username);
 const normalize = (query: string) => query.trim().toLowerCase();
 const matches = (account: Account, search: string) =>
   account.username.includes(search);
@@ -28,37 +31,19 @@ function passwordProblem(password: string) {
 export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
   const list = usePagedList<Account>(api, {
     path: "/api/accounts",
-    key: accountUsername,
+    compare,
     normalize,
     matches,
     loadFailed: "Could not load accounts",
     saveFailed: "Could not save account",
   });
-  const { items: accounts, disabled, setError, run, show } = list;
+  const { items: accounts, disabled, setError, run, save } = list;
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState<Role>("REQUESTER");
   const [newEmail, setNewEmail] = useState("");
 
-  // For the changes the server answers with the updated account.
-  function save(
-    path: string,
-    method: string,
-    body: object,
-    success: string,
-    created = false,
-  ) {
-    return run(async () => {
-      show(await api<Account>(path, { method, body: JSON.stringify(body) }));
-      if (created) {
-        setNewUsername("");
-        setNewPassword("");
-        setNewEmail("");
-      }
-    }, success);
-  }
-
-  function create() {
+  async function create() {
     if (!USERNAME_PATTERN.test(newUsername)) {
       setError(
         "Usernames are 3-64 lowercase letters, digits, dots, underscores or hyphens.",
@@ -70,8 +55,8 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
       setError(problem);
       return;
     }
-    void save(
-      "/api/accounts",
+    const created = await save(
+      "",
       "POST",
       {
         username: newUsername,
@@ -81,8 +66,12 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
         email: newEmail.trim() || undefined,
       },
       "Account created.",
-      true,
     );
+    if (created) {
+      setNewUsername("");
+      setNewPassword("");
+      setNewEmail("");
+    }
   }
 
   async function resetPassword(account: Account, password: string) {
@@ -116,7 +105,7 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
-          create();
+          void create();
         }}
       >
         <label className="form-field">
@@ -148,8 +137,7 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
             disabled={disabled}
             onChange={(event) => setNewRole(event.target.value as Role)}
           >
-            <option value="REQUESTER">Requester</option>
-            <option value="SUPPORT">Support</option>
+            <Options values={roles} />
           </select>
         </label>
         <label className="form-field">
@@ -181,7 +169,7 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
             disabled={disabled}
             changeRole={(role) =>
               save(
-                `/api/accounts/${account.username}/role`,
+                `/${account.username}/role`,
                 "PATCH",
                 { role },
                 "Role changed.",
@@ -189,7 +177,7 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
             }
             toggle={() =>
               void save(
-                `/api/accounts/${account.username}/enabled`,
+                `/${account.username}/enabled`,
                 "PATCH",
                 { enabled: !account.enabled },
                 account.enabled ? "Account disabled." : "Account enabled.",
@@ -198,7 +186,7 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
             resetPassword={(password) => resetPassword(account, password)}
             saveEmail={(email) =>
               save(
-                `/api/accounts/${account.username}/email`,
+                `/${account.username}/email`,
                 "PUT",
                 { email },
                 "Email saved.",
