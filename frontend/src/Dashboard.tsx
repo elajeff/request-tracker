@@ -1,17 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import type { Api, SupportStaff } from "./types";
-import { useRequestQueue } from "./useRequestQueue";
+import { useRequestQueue, type QueueFilters } from "./useRequestQueue";
+import { QueueFilterControls } from "./QueueFilterControls";
+import { RequestStats } from "./RequestStats";
 import { StaffManagement } from "./StaffManagement";
 import { AccountManagement } from "./AccountManagement";
 import { RequestCard } from "./RequestCard";
-import {
-  compareStaff,
-  errorMessage,
-  label,
-  requestStatuses,
-  staffLabel,
-  uniqueById,
-} from "./helpers";
+import { errorMessage, uniqueById } from "./helpers";
 import { CreateRequest } from "./CreateRequest";
 
 export function Dashboard({
@@ -29,22 +24,15 @@ export function Dashboard({
   onSessionEnded: () => void;
   onConnection: (connected: boolean) => void;
 }) {
-  const [query, setQuery] = useState("");
-  const [staffFilter, setStaffFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [urgencyFilter, setUrgencyFilter] = useState("");
+  const [filters, setFilters] = useState<QueueFilters>({
+    query: "",
+    staff: "",
+    status: "",
+    urgency: "",
+  });
   const [directory, setDirectory] = useState<SupportStaff[]>([]);
   const [notice, setNotice] = useState("");
-  const queue = useRequestQueue(
-    api,
-    {
-      query,
-      staff: staffFilter,
-      status: statusFilter,
-      urgency: urgencyFilter,
-    },
-    onConnection,
-  );
+  const queue = useRequestQueue(api, filters, onConnection);
   // Directory records are fresher; assignees fill in people not loaded yet.
   const knownStaff = useMemo(
     () => uniqueById([...queue.assignees, ...directory]),
@@ -55,9 +43,7 @@ export function Dashboard({
       setDirectory((previous) => uniqueById([...previous, ...people])),
     [],
   );
-  const filtered = Boolean(
-    query || staffFilter || statusFilter || urgencyFilter,
-  );
+  const filtered = Object.values(filters).some(Boolean);
   return (
     <main className="page">
       <header className="page-heading">
@@ -84,37 +70,7 @@ export function Dashboard({
           </button>
         </div>
       </header>
-      <section className="stats" aria-label="Request summary">
-        {(
-          [
-            [
-              "Total requests",
-              queue.counts.total,
-              "total",
-              "Requests visible to your account",
-            ],
-            ["New", queue.counts.newCount, "new", "Waiting to start"],
-            [
-              "In progress",
-              queue.counts.inProgressCount,
-              "progress",
-              "Currently being handled",
-            ],
-            [
-              "Resolved",
-              queue.counts.resolvedCount,
-              "resolved",
-              "Completed requests",
-            ],
-          ] as const
-        ).map(([title, count, style, caption]) => (
-          <article className={`stat-card stat-${style}`} key={style}>
-            <span className="stat-label">{title}</span>
-            <strong className="stat-number">{count}</strong>
-            <span className="stat-caption">{caption}</span>
-          </article>
-        ))}
-      </section>
+      <RequestStats counts={queue.counts} />
       <div className="workspace">
         <section className="panel queue-panel" aria-labelledby="queue-heading">
           <div className="panel-header">
@@ -126,66 +82,12 @@ export function Dashboard({
                   : `Showing ${queue.requests.length} of ${queue.counts.total} requests`}
               </p>
             </div>
-            <label className="search-field">
-              <span className="visually-hidden">Search requests</span>
-              <span className="search-symbol" aria-hidden="true">
-                ⌕
-              </span>
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </label>
-            <label className="control-field">
-              <span>Status</span>
-              <select
-                className="control-select"
-                aria-label="Filter by status"
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
-              >
-                <option value="">All statuses</option>
-                {requestStatuses.map((value) => (
-                  <option key={value} value={value}>
-                    {label(value)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {support && (
-              <label className="control-field">
-                <span>Assigned staff</span>
-                <select
-                  className="control-select"
-                  aria-label="Filter by assigned staff"
-                  value={staffFilter}
-                  onChange={(event) => setStaffFilter(event.target.value)}
-                >
-                  <option value="">All staff</option>
-                  <option value="unassigned">Unassigned</option>
-                  {[...knownStaff].sort(compareStaff).map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {staffLabel(person, knownStaff)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            {support && (
-              <label className="control-field">
-                <span>Urgency</span>
-                <select
-                  className="control-select"
-                  aria-label="Filter by urgency"
-                  value={urgencyFilter}
-                  onChange={(event) => setUrgencyFilter(event.target.value)}
-                >
-                  <option value="">All requests</option>
-                  <option value="urgent">Urgent only</option>
-                </select>
-              </label>
-            )}
+            <QueueFilterControls
+              filters={filters}
+              onChange={setFilters}
+              support={support}
+              staff={knownStaff}
+            />
           </div>
           <div className="queue-messages">
             {queue.error && (
