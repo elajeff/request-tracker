@@ -47,10 +47,6 @@ select:disabled {
   opacity: 0.65;
 }
 
-[hidden] {
-  display: none !important;
-}
-
 .app-shell {
   min-height: 100vh;
 }
@@ -364,8 +360,7 @@ h1 {
 /* A save far down a long list has to show its message where it can be seen. */
 .queue-messages,
 .request-card > .notice,
-.staff-directory > .notice,
-.account-directory > .notice {
+.directory > .notice {
   position: sticky;
   top: 8px;
   z-index: 1;
@@ -649,11 +644,6 @@ details[open] > .request-summary::before {
   line-height: 1.6;
 }
 
-.form-field input::placeholder,
-.form-field textarea::placeholder {
-  color: #aab3c2;
-}
-
 .field-hint {
   align-self: flex-end;
   color: #66738a;
@@ -856,52 +846,44 @@ details[open] > .request-summary::before {
   white-space: pre-wrap;
 }
 
-.staff-directory,
-.account-directory {
+.directory {
   margin-top: 24px;
   border-top: 1px solid var(--line-dark);
   padding-top: 16px;
 }
 
-.staff-directory summary,
-.account-directory summary {
+.directory summary {
   cursor: pointer;
   font-weight: 600;
 }
 
-.staff-record,
-.account-record {
+.record {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   padding-block: 12px;
 }
 
-.staff-record + .staff-record,
-.account-record + .account-record {
+.record + .record {
   border-top: 1px solid var(--line-dark);
 }
 
-.staff-directory .muted,
-.account-directory .muted {
+.directory .muted {
   margin-block: 8px;
   font-size: 11px;
 }
 
-.staff-directory .notice,
-.account-directory .notice {
+.directory .notice {
   margin-top: 8px;
 }
 
-.staff-directory > .button,
-.account-directory > .button {
+.directory > .button {
   display: flex;
   width: 100%;
   margin-top: 8px;
 }
 
-.staff-record small,
-.account-record small {
+.record small {
   width: 100%;
   overflow-wrap: anywhere;
 }

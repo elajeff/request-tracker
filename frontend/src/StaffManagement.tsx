@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { compareStaff } from "./helpers";
 import type { Api, SupportStaff } from "./types";
+import { ListPanel } from "./ListPanel";
 import { usePagedList } from "./usePagedList";
 
 interface Props {
@@ -16,23 +17,7 @@ const matches = (person: SupportStaff, search: string) =>
   person.name.toLowerCase().includes(search.toLowerCase());
 
 export function StaffManagement({ api, onPage, onSaved }: Props) {
-  const {
-    items: people,
-    cursor,
-    query,
-    search,
-    loading,
-    saving,
-    disabled,
-    error,
-    notice,
-    retryFrom,
-    setError,
-    load,
-    run,
-    show,
-    changeQuery,
-  } = usePagedList<SupportStaff>(api, {
+  const list = usePagedList<SupportStaff>(api, {
     path: "/api/staff",
     key: staffId,
     compare: compareStaff,
@@ -42,6 +27,7 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
     saveFailed: "Could not save staff",
     onPage,
   });
+  const { items: people, disabled, setError, run, show } = list;
   const [name, setName] = useState("");
 
   function save(path: string, method: string, body: object, created = false) {
@@ -65,7 +51,7 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
   }
 
   return (
-    <details id="staff-directory" className="staff-directory">
+    <details id="staff-directory" className="directory">
       <summary>Manage support staff</summary>
       <p className="muted">
         People that requests can be assigned to. They do not have logins.
@@ -93,38 +79,12 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
           Create staff
         </button>
       </form>
-      <label className="form-field">
-        <span>Search staff</span>
-        <input
-          type="search"
-          value={query}
-          disabled={saving}
-          onChange={(event) => changeQuery(event.target.value)}
-        />
-      </label>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
-      <p className="muted" role="status">
-        {loading
-          ? "Loading staff..."
-          : saving
-            ? "Saving staff..."
-            : `${people.length} staff shown.${cursor ? " More staff are available." : ""}`}
-      </p>
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      )}
-      {!loading && !error && !people.length && (!search || cursor === null) && (
-        <p className="muted">
-          {search ? "No matching staff." : "No staff records yet."}
-        </p>
-      )}
-      <div aria-label="Staff records" aria-busy={disabled}>
+      <ListPanel
+        list={list}
+        name="staff"
+        rowsLabel="Staff records"
+        empty="No staff records yet."
+      >
         {people.map((person) => (
           <StaffRow
             key={person.id}
@@ -143,32 +103,7 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
             }
           />
         ))}
-      </div>
-      {cursor && (
-        <button
-          className="button button-secondary"
-          aria-disabled={disabled}
-          onClick={() => !disabled && void load(cursor)}
-        >
-          Load more staff
-        </button>
-      )}
-      {retryFrom !== undefined && (
-        <button
-          className="button button-secondary"
-          aria-disabled={disabled}
-          onClick={() => !disabled && void load(retryFrom)}
-        >
-          Retry loading staff
-        </button>
-      )}
-      <button
-        className="button button-secondary"
-        aria-disabled={disabled}
-        onClick={() => !disabled && void load(null)}
-      >
-        Refresh staff
-      </button>
+      </ListPanel>
     </details>
   );
 }
@@ -189,7 +124,7 @@ function StaffRow({
   const name = draft ?? person.name;
   return (
     <form
-      className="staff-record"
+      className="record staff-record"
       aria-label={`Staff ${person.name}`}
       noValidate
       onSubmit={async (event) => {
