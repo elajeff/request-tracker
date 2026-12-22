@@ -73,6 +73,11 @@ public class ServiceRequestController {
         return service.updateStatus(id, request.status());
     }
 
+    @PostMapping("/{id}/reopen")
+    public ServiceRequest reopen(@PathVariable UUID id, @Valid @RequestBody ReopenServiceRequestRequest request) {
+        return service.reopen(id, request.reason());
+    }
+
     @PatchMapping("/{id}/priority")
     public ServiceRequest updatePriority(@PathVariable UUID id,
             @Valid @RequestBody UpdateServiceRequestPriorityRequest request) {

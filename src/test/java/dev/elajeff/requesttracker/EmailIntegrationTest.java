@@ -50,6 +50,10 @@ class EmailIntegrationTest extends SupportApiTest {
         String email = "owner@example.com Update on your request: Printer Bcc: someone@example.com";
         assertEquals(List.of(email, email), queued(id));
 
+        assertEquals(200, support.send("PATCH", "/api/requests/" + id + "/status", "{\"status\":\"RESOLVED\"}").statusCode());
+        assertEquals(200, support.send("POST", "/api/requests/" + id + "/reopen", "{}").statusCode());
+        assertEquals(List.of(email, email, email, email), queued(id));
+
         // What a demo reset from before the outbox deletes.
         jdbc.update("DELETE FROM request_comments WHERE request_id = ?::uuid", id);
         jdbc.update("DELETE FROM request_history WHERE request_id = ?::uuid", id);

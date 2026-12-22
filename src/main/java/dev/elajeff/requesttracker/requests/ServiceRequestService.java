@@ -124,6 +124,25 @@ public class ServiceRequestService {
     }
 
     @Transactional
+    public ServiceRequest reopen(UUID id, String reason) {
+        Account account = currentAccount.required();
+        ServiceRequest current = findForUpdate(account, id);
+        if (current.status() != ServiceRequestStatus.RESOLVED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only a resolved request can be reopened");
+        }
+        boolean explained = reason != null && !reason.isBlank();
+        // Added before reopening, because a support comment counts as the first response.
+        if (explained) {
+            repository.addComment(id, reason.strip(), account.id(), account.username());
+        }
+        repository.reopen(id);
+        recordChange(account, id, HistoryField.STATUS, current.status().name(), ServiceRequestStatus.NEW.name());
+        emails.queueForOwner(id, account.id(), current.title(), "Support reopened your request \"" + current.title()
+                + "\"" + (explained ? ":\n\n" + reason.strip() : ".") + "\n\nRequest ID: " + id);
+        return findVisible(account, id);
+    }
+
+    @Transactional
     public ServiceRequest updatePriority(UUID id, ServiceRequestPriority priority) {
         Account account = currentAccount.required();
         ServiceRequest current = findForUpdate(account, id);

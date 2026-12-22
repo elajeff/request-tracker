@@ -62,6 +62,31 @@ class EscalationIntegrationTest extends RequestApiTest {
     }
 
     @Test
+    void reopeningGivesTheRequestANewRespondByTime() throws Exception {
+        var requester = account("REQUESTER");
+        var support = account("SUPPORT");
+        String id = create(requester, "Broken again");
+        String path = "/api/requests/" + id;
+        for (String status : List.of("IN_PROGRESS", "RESOLVED")) {
+            assertEquals(409, support.send("POST", path + "/reopen", "{}").statusCode());
+            assertEquals(200, support.send("PATCH", path + "/status", "{\"status\":\"" + status + "\"}").statusCode());
+        }
+        expire(id);
+        assertEquals(404, account("REQUESTER").send("POST", path + "/reopen", "{}").statusCode());
+
+        assertEquals(200, support.send("POST", path + "/reopen", "{\"reason\":\"Closed the wrong one\"}").statusCode());
+
+        var reopened = read(requester, path);
+        var change = read(requester, path + "/history?limit=1").get("items").get(0);
+        assertEquals("NEW", reopened.get("status").asString());
+        assertEquals("RESOLVED", change.get("oldValue").asString());
+        assertTrue(reopened.get("firstResponseAt").isNull());
+        assertEquals(Instant.parse(change.get("changedAt").asString()).plus(Duration.ofHours(24)),
+                Instant.parse(reopened.get("respondBy").asString()));
+        assertEquals("Closed the wrong one", read(requester, path + "/comments").get("items").get(0).get("body").asString());
+    }
+
+    @Test
     void overdueRequestsClimbOnePriorityPerWindowThenTurnUrgentOnce() throws Exception {
         var support = account("SUPPORT");
         String id = create(support, "Nobody answers");

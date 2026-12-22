@@ -13,6 +13,7 @@ Usernames are 3-64 lowercase letters, digits, dots, underscores or hyphens, star
 | Edit title and description | Own requests, only while NEW | Any request |
 | Read and add comments | Own requests only | All requests |
 | Change status, priority or assignee | No | Yes |
+| Reopen a resolved request | Own requests only | Any request |
 | View or change the staff list | No | Yes |
 | Manage login accounts | No | Yes |
 

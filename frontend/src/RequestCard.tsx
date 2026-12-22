@@ -4,6 +4,7 @@ import { errorMessage, requestPriorities } from "./helpers";
 import { AssignmentForm } from "./AssignmentForm";
 import { Comments } from "./Comments";
 import { History } from "./History";
+import { ReopenForm } from "./ReopenForm";
 import { RequestDetailsForm } from "./RequestDetailsForm";
 import { RequestSummary } from "./RequestSummary";
 import { SaveSelect } from "./SaveSelect";
@@ -117,6 +118,9 @@ export const RequestCard = memo(function RequestCard({
                 setEditing(false);
               }}
             />
+          )}
+          {request.status === "RESOLVED" && (
+            <ReopenForm request={request} busy={busy} save={save} />
           )}
           {support && (
             <>

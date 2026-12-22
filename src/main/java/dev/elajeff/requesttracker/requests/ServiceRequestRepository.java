@@ -61,6 +61,11 @@ public class ServiceRequestRepository {
         jdbc.update("UPDATE service_requests SET status = ? WHERE id = ?", status.name(), id);
     }
 
+    /** Back to NEW and waiting for a first response. Writing priority starts a new respond-by window, see V10. */
+    public void reopen(UUID id) {
+        jdbc.update("UPDATE service_requests SET status = 'NEW', first_response_at = NULL, priority = priority WHERE id = ?", id);
+    }
+
     public void updatePriority(UUID id, ServiceRequestPriority priority) {
         jdbc.update("UPDATE service_requests SET priority = ? WHERE id = ?", priority.name(), id);
     }

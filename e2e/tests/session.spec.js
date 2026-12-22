@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { createRequest, expand, loginApi, loginUi, csrfHeaders } from './auth.js';
+import { api, createRequest, expand, loginApi, loginUi, csrfHeaders } from './auth.js';
 
 test('requester owns persisted details and history while support alone manages the request', async ({ page, request }) => {
   await loginApi(request);
@@ -38,6 +38,37 @@ test('requester owns persisted details and history while support alone manages t
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await loginUi(page, 'OTHER');
   await expect(page.getByRole('article', { name: created.title, exact: true })).toHaveCount(0);
+});
+
+test('a requester reopens a resolved request with a reason or without one', async ({ page, request }) => {
+  await loginApi(request);
+  await loginUi(page, 'REQUESTER');
+  const created = await createRequest(page, 'e2e-reopen requester');
+  const card = page.getByRole('article', { name: created.title, exact: true });
+  const resolve = async () => {
+    for (const status of ['IN_PROGRESS', 'RESOLVED']) {
+      await api(request, 'PATCH', `/api/requests/${created.id}/status`, { status });
+    }
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await card.getByText('Reopen request', { exact: true }).click();
+  };
+  await expand(card);
+  await expect(card.getByText('Reopen request', { exact: true })).toHaveCount(0);
+  await card.getByText('Comments', { exact: true }).click();
+  await expect(card.getByText('No comments yet.')).toBeVisible();
+
+  await resolve();
+  await card.getByRole('textbox', { name: 'Why does it need reopening?' }).fill('It broke again');
+  await card.getByRole('button', { name: 'Reopen with this reason' }).click();
+  await expect(card.locator('.pill.status-new')).toBeVisible();
+  await expect(card.getByRole('list', { name: `Comments on ${created.title}` })).toContainText('It broke again');
+  await expect(card.getByRole('button', { name: `Edit details for ${created.title}` })).toBeFocused();
+
+  await resolve();
+  await expect(card.getByRole('textbox', { name: 'Why does it need reopening?' })).toHaveValue('');
+  await card.getByRole('button', { name: 'Reopen, no reason provided' }).click();
+  await expect(card.locator('.pill.status-new')).toBeVisible();
+  await expect(card.getByRole('list', { name: `Comments on ${created.title}` }).getByRole('listitem')).toHaveCount(1);
 });
 
 test('invalidated server session clears private content and permits a fresh login', async ({ page }) => {

@@ -26,7 +26,7 @@ Everyone shares the same data. If the last reset was over an hour ago when someo
 
 ## Respond-by times and email
 
-A new request has a respond-by time: 6 hours for High, 24 for Medium, 72 for Low. If support hasn't commented on it or moved it out of New by then, its priority goes up a step and the clock restarts. An overdue High request is marked urgent and moves to the top of the queue. Requesters with an email address get mail when support comments or changes the status.
+A new request has a respond-by time: 6 hours for High, 24 for Medium, 72 for Low. If support hasn't commented on it or moved it out of New by then, its priority goes up a step and the clock restarts. An overdue High request is marked urgent and moves to the top of the queue. The requester or support can reopen a resolved request, which makes it new again and restarts the clock. Requesters with an email address get mail when support comments or changes the status.
 
 The hard parts:
 
