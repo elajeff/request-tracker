@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import dev.elajeff.requesttracker.Page;
+
 @RestController
 @RequestMapping("/api/requests")
 public class ServiceRequestController {
@@ -83,14 +85,14 @@ public class ServiceRequestController {
     }
 
     @GetMapping("/{id}/history")
-    public RequestHistoryPage findHistory(@PathVariable UUID id,
+    public Page<RequestHistoryEntry> findHistory(@PathVariable UUID id,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "25") int limit) {
         return service.findHistory(id, cursor, limit);
     }
 
     @GetMapping("/{id}/comments")
-    public RequestCommentPage findComments(@PathVariable UUID id,
+    public Page<RequestComment> findComments(@PathVariable UUID id,
             @RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "25") int limit) {
         return service.findComments(id, cursor, limit);
