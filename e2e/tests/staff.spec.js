@@ -39,7 +39,7 @@ test('staff lifecycle keeps assignments, history and reloads consistent', async 
   await expect(card).toContainText(`Assigned staff: ${renamed} (inactive)`);
   await card.getByText('Change history', { exact: true }).click();
   await expect(card.getByRole('list', { name: `Change history for ${prefix}` }).getByRole('listitem'))
-    .toContainText([`${renamed} was deactivated`, `Unassigned → ${prefix}`, 'Created']);
+    .toContainText([`${renamed} was deactivated`, `${prefix} was renamed to ${renamed}`, `Unassigned → ${prefix}`, 'Created']);
   await expect(card.getByRole('list', { name: `Change history for ${prefix}` })).not.toContainText('[');
   await expect(select).toHaveValue(person.id);
   await expect(select.locator('option', { hasText: person.name })).toHaveJSProperty('disabled', true);

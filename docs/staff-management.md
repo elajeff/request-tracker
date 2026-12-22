@@ -25,7 +25,7 @@ Filter the request queue with `staffId=<uuid>` or `unassigned=true`, not both. `
 
 Every change to a request (created, title, description, status, priority, assignee, and marked urgent) adds a history entry in the same transaction as the change. The entry stores the old and new value and, since V6, who made the change. Entries from before V6 have no actor. Renaming a staff member does not rewrite old entries. This is a convenience log, not a tamper-proof audit trail.
 
-Deactivating or reactivating someone also adds an entry to each unresolved request assigned to them. Assignees are stored as `name [ID]`; the dashboard shows the name, with a short code when a change is between two people who share it.
+Renaming, deactivating or reactivating someone also adds an entry to each unresolved request assigned to them. Assignees are stored as `name [ID]`; the dashboard shows the name, with a short code when a change is between two people who share it.
 
 A new request that support hasn't answered goes up one priority step each time its respond-by time passes, and an overdue HIGH one is marked urgent. The history shows both as made by `system`. Urgent is cleared by a support comment, a status change or a priority change, without an entry of its own.
 

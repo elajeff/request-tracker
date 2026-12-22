@@ -9,8 +9,13 @@ const staffName = (value: string) => value.replace(staffId, "");
 
 function changeText({ field, oldValue, newValue }: RequestHistoryEntry) {
   if (field === "CREATED") return `Created: ${newValue}`;
-  if (field === "STAFF")
-    return `${staffName(oldValue!)} was ${newValue!.toLowerCase()}`;
+  if (field === "STAFF") {
+    // A rename stores the new name the same way, so only it ends in an ID.
+    const change = staffId.test(newValue!)
+      ? `renamed to ${staffName(newValue!)}`
+      : newValue!.toLowerCase();
+    return `${staffName(oldValue!)} was ${change}`;
+  }
   const sameName =
     oldValue && newValue && staffName(oldValue) === staffName(newValue);
   const shown = (value: string | null) => {
@@ -53,6 +58,7 @@ export function History({
     request.status,
     request.priority,
     request.assigneeId,
+    request.assignee,
     request.assigneeActive,
     request.urgent,
   ]);

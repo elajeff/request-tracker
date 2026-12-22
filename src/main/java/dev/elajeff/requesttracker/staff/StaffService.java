@@ -40,8 +40,12 @@ public class StaffService {
 
     @Transactional
     public SupportStaff rename(UUID id, String name) {
-        requireForUpdate(id);
-        return repository.rename(id, name.strip());
+        SupportStaff current = requireForUpdate(id);
+        String renamed = name.strip();
+        if (!current.name().equals(renamed)) {
+            recordOnAssignedRequests(current, SupportStaff.historyLabel(renamed, id));
+        }
+        return repository.rename(id, renamed);
     }
 
     @Transactional
@@ -51,11 +55,15 @@ public class StaffService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Rename blank legacy staff before activation");
         }
         if (current.active() != active) {
-            Account account = currentAccount.required();
-            requests.recordStaffChange(id, SupportStaff.historyLabel(current.name(), id),
-                    active ? "REACTIVATED" : "DEACTIVATED", account.id(), account.username());
+            recordOnAssignedRequests(current, active ? "REACTIVATED" : "DEACTIVATED");
         }
         return repository.setActive(id, active);
+    }
+
+    private void recordOnAssignedRequests(SupportStaff person, String change) {
+        Account account = currentAccount.required();
+        requests.recordStaffChange(person.id(), SupportStaff.historyLabel(person.name(), person.id()), change,
+                account.id(), account.username());
     }
 
     public SupportStaff requireForUpdate(UUID id) {

@@ -135,13 +135,18 @@ class StaffIntegrationTest extends SupportApiTest {
         assertEquals("Original name [" + person + "]", original.get("items").get(0).get("newValue").asString());
         ok("PUT", "/api/staff/" + person, Map.of("name", "Renamed staff"), 200);
         assertEquals("Renamed staff", ok("GET", "/api/requests/" + request, null, 200).get("assignee").asString());
-        assertEquals(original, history(request));
+        ok("PUT", "/api/staff/" + person, Map.of("name", "Renamed staff"), 200);
+        JsonNode afterRename = history(request).get("items");
+        assertEquals("STAFF", afterRename.get(0).get("field").asString());
+        assertEquals("Original name [" + person + "]", afterRename.get(0).get("oldValue").asString());
+        assertEquals("Renamed staff [" + person + "]", afterRename.get(0).get("newValue").asString());
+        assertEquals(original.get("items").get(0), afterRename.get(1));
         String sameName = staff("Renamed staff").get("id").asString();
         assign(request, sameName, 200);
         JsonNode change = history(request).get("items").get(0);
         assertEquals("Renamed staff [" + person + "]", change.get("oldValue").asString());
         assertEquals("Renamed staff [" + sameName + "]", change.get("newValue").asString());
-        assertEquals(3, historyCount(request));
+        assertEquals(4, historyCount(request));
     }
 
     @Test
