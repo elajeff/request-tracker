@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Account, Api, Role } from "./types";
+import { ListPanel } from "./ListPanel";
 import { usePagedList } from "./usePagedList";
 
 const USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{2,63}$/;
@@ -24,23 +25,7 @@ function passwordProblem(password: string) {
 }
 
 export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
-  const {
-    items: accounts,
-    cursor,
-    query,
-    search,
-    loading,
-    saving,
-    disabled,
-    error,
-    notice,
-    retryFrom,
-    setError,
-    load,
-    run,
-    show,
-    changeQuery,
-  } = usePagedList<Account>(api, {
+  const list = usePagedList<Account>(api, {
     path: "/api/accounts",
     key: accountUsername,
     normalize,
@@ -48,6 +33,7 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
     loadFailed: "Could not load accounts",
     saveFailed: "Could not save account",
   });
+  const { items: accounts, disabled, setError, run, show } = list;
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newRole, setNewRole] = useState<Role>("REQUESTER");
@@ -104,7 +90,7 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
   }
 
   return (
-    <details className="account-directory">
+    <details className="directory">
       <summary>Manage accounts</summary>
       <p className="muted">
         Login accounts. Disabling an account, changing its role or resetting its
@@ -166,36 +152,12 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
           Create account
         </button>
       </form>
-      <label className="form-field">
-        <span>Search accounts</span>
-        <input
-          type="search"
-          value={query}
-          disabled={saving}
-          onChange={(event) => changeQuery(event.target.value)}
-        />
-      </label>
-      {error && (
-        <p className="notice" role="alert">
-          {error}
-        </p>
-      )}
-      <p className="muted" role="status">
-        {loading
-          ? "Loading accounts..."
-          : saving
-            ? "Saving account..."
-            : `${accounts.length} accounts shown.${cursor ? " More accounts are available." : ""}`}
-      </p>
-      {notice && (
-        <p className="notice" role="status">
-          {notice}
-        </p>
-      )}
-      {search && !loading && !error && !accounts.length && cursor === null && (
-        <p className="muted">No matching accounts.</p>
-      )}
-      <div aria-label="Accounts" aria-busy={disabled}>
+      <ListPanel
+        list={list}
+        name="accounts"
+        savingName="account"
+        rowsLabel="Accounts"
+      >
         {accounts.map((account) => (
           <AccountRow
             key={account.username}
@@ -232,41 +194,19 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
             saveEmail={(email) =>
               run(async () => {
                 show(
-                  await api<Account>(`/api/accounts/${account.username}/email`, {
-                    method: "PUT",
-                    body: JSON.stringify({ email }),
-                  }),
+                  await api<Account>(
+                    `/api/accounts/${account.username}/email`,
+                    {
+                      method: "PUT",
+                      body: JSON.stringify({ email }),
+                    },
+                  ),
                 );
               }, "Email saved.")
             }
           />
         ))}
-      </div>
-      {cursor && (
-        <button
-          className="button button-secondary"
-          aria-disabled={disabled}
-          onClick={() => !disabled && void load(cursor)}
-        >
-          Load more accounts
-        </button>
-      )}
-      {retryFrom !== undefined && (
-        <button
-          className="button button-secondary"
-          aria-disabled={disabled}
-          onClick={() => !disabled && void load(retryFrom)}
-        >
-          Retry loading accounts
-        </button>
-      )}
-      <button
-        className="button button-secondary"
-        aria-disabled={disabled}
-        onClick={() => !disabled && void load(null)}
-      >
-        Refresh accounts
-      </button>
+      </ListPanel>
     </details>
   );
 }
@@ -301,7 +241,7 @@ function AccountRow({
   }
   return (
     <form
-      className="account-record"
+      className="record account-record"
       aria-label={`Account ${account.username}`}
       noValidate
       onSubmit={async (event) => {
