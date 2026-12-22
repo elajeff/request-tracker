@@ -28,15 +28,6 @@ export function AssignmentForm({
       person.id === request.assigneeId ||
       person.id === pending,
   );
-  if (
-    request.assigneeId &&
-    !choices.some((person) => person.id === request.assigneeId)
-  )
-    choices.push({
-      id: request.assigneeId,
-      name: request.assignee ?? "",
-      active: request.assigneeActive === true,
-    });
   return (
     <form
       className="assignment-form"
