@@ -12,7 +12,7 @@
 
     <groupId>dev.elajeff</groupId>
     <artifactId>request-tracker</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>0.7.0</version>
     <name>Request Tracker</name>
     <description>Service-request management application</description>
 
