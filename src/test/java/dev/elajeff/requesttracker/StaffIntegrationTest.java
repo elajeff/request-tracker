@@ -5,11 +5,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.*;
         properties = "server.servlet.session.cookie.secure=false")
 class StaffIntegrationTest extends SupportApiTest {
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private TransactionTemplate transactions;
 
     @Test
     void directorySupportsCreateRenameDeactivateReactivateWithoutMergingNames() throws Exception {
@@ -107,6 +112,31 @@ class StaffIntegrationTest extends SupportApiTest {
         assertEquals("Renamed staff [" + person + "]", change.get("oldValue").asString());
         assertEquals("Renamed staff [" + sameName + "]", change.get("newValue").asString());
         assertEquals(3, historyCount(request));
+    }
+
+    @Test
+    void assignmentThatWaitsForAnotherRecordsTheNameItReplaced() throws Exception {
+        String first = staff("First pick").get("id").asString();
+        String second = staff("Second pick").get("id").asString();
+        String request = request("Assigned twice at once");
+
+        var waiting = transactions.execute(status -> {
+            jdbc.update("UPDATE service_requests SET assignee_id = ?::uuid WHERE id = ?::uuid", first, request);
+            var assigned = CompletableFuture.supplyAsync(() -> {
+                try {
+                    return send("PATCH", "/api/requests/" + request + "/assignment", Map.of("staffId", second));
+                } catch (Exception error) {
+                    throw new CompletionException(error);
+                }
+            });
+            while (!assigned.isDone() && jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) == 0) {
+                Thread.onSpinWait();
+            }
+            return assigned;
+        });
+
+        assertEquals(200, waiting.get(10, TimeUnit.SECONDS).statusCode());
+        assertEquals("First pick [" + first + "]", history(request).get("items").get(0).get("oldValue").asString());
     }
 
     @Test
