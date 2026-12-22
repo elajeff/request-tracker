@@ -27,7 +27,7 @@ Every change to a request (created, title, description, status, priority, assign
 
 Renaming, deactivating or reactivating someone also adds an entry to each unresolved request assigned to them. Assignees are stored as `name [ID]`; the dashboard shows the name, with a short code when a change is between two people who share it.
 
-A new request that support hasn't answered goes up one priority step each time its respond-by time passes, and an overdue HIGH one is marked urgent. The history shows both as made by `system`. Urgent is cleared by a support comment, a status change or a priority change, without an entry of its own.
+A new request that support hasn't answered goes up one priority step each time its respond-by time passes, and an overdue HIGH one is marked urgent. The history shows both as made by `system`. Reopening a resolved request makes it new again with a full respond-by time, and a reason is saved as a comment. Urgent is cleared by a support comment, a status change or a priority change, without an entry of its own.
 
 Open a request and then **Change history** to read it, newest first.
 

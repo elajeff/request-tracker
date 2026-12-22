@@ -849,11 +849,17 @@ details[open] > .request-summary::before {
   color: var(--muted);
 }
 
+.request-reopen,
 .request-history,
 .request-comments {
   margin-top: 16px;
 }
 
+.request-reopen {
+  margin-bottom: 16px;
+}
+
+.request-reopen summary,
 .request-history summary,
 .request-comments summary {
   cursor: pointer;

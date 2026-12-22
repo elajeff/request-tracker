@@ -1,6 +1,6 @@
 # Email notifications
 
-When support comments on a request or changes its status, the person who created it gets an email. Their account needs an [email address](authentication.md#managing-accounts) and has to be enabled, and nobody gets email about their own changes. Priority changes, assignments and edits send nothing.
+When support comments on a request, changes its status or reopens it, the person who created it gets an email. Their account needs an [email address](authentication.md#managing-accounts) and has to be enabled, and nobody gets email about their own changes. Priority changes, assignments and edits send nothing.
 
 ## How sending works
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Api, RequestComment, ServiceRequest } from "./types";
 import { errorMessage } from "./helpers";
 import { useDraft } from "./useDraft";
@@ -18,6 +18,9 @@ export function Comments({
     request.id,
     "comments",
   );
+  // Reopening a request can add a comment.
+  const reload = useEffectEvent(() => comments.reload());
+  useEffect(() => reload(), [request.status]);
   const [saving, setSaving] = useState(false);
   const [text, setText, discardText] = useDraft(`comment:${request.id}`, "");
   const posting = useRef(false);
