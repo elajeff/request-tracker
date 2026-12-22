@@ -2,12 +2,27 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Api, Page, RequestHistoryEntry, ServiceRequest } from "./types";
 import { errorMessage, label, uniqueById } from "./helpers";
 
-const historyValue = (field: string, value: string | null) =>
-  value === null
-    ? "Unassigned"
-    : field === "STATUS" || field === "PRIORITY"
-      ? label(value)
-      : value;
+// Staff are stored as "name [ID]". The ID is left off the screen, except for a
+// short code when a change is between two people with the same name.
+const staffId = / \[([0-9a-f-]{36})\]$/;
+const staffName = (value: string) => value.replace(staffId, "");
+
+function changeText({ field, oldValue, newValue }: RequestHistoryEntry) {
+  if (field === "CREATED") return `Created: ${newValue}`;
+  if (field === "STAFF")
+    return `${staffName(oldValue!)} was ${newValue!.toLowerCase()}`;
+  const sameName =
+    oldValue && newValue && staffName(oldValue) === staffName(newValue);
+  const shown = (value: string | null) => {
+    if (value === null) return "Unassigned";
+    if (field === "STATUS" || field === "PRIORITY") return label(value);
+    if (field !== "ASSIGNEE") return value;
+    return sameName
+      ? value.replace(staffId, (_, id: string) => ` (${id.slice(0, 8)})`)
+      : staffName(value);
+  };
+  return `${shown(oldValue)} → ${shown(newValue)}`;
+}
 
 export function History({
   request,
@@ -38,6 +53,7 @@ export function History({
     request.status,
     request.priority,
     request.assigneeId,
+    request.assigneeActive,
     request.urgent,
   ]);
   async function load(append = false) {
@@ -94,11 +110,7 @@ export function History({
               {entry.field.toLowerCase()} ·{" "}
               {entry.actorUsername ?? "Actor not recorded"}
             </strong>
-            <p>
-              {entry.field === "CREATED"
-                ? `Created: ${entry.newValue}`
-                : `${historyValue(entry.field, entry.oldValue)} → ${historyValue(entry.field, entry.newValue)}`}
-            </p>
+            <p>{changeText(entry)}</p>
           </li>
         ))}
       </ol>

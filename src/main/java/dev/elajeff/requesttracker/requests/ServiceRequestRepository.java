@@ -171,6 +171,14 @@ public class ServiceRequestRepository {
         return findById(id, ownerId);
     }
 
+    /** Adds a STAFF entry to each unresolved request assigned to this person. */
+    public void recordStaffChange(UUID staffId, String staffLabel, String change, UUID actorId, String actorUsername) {
+        jdbc.update("""
+                INSERT INTO request_history (request_id, field, old_value, new_value, actor_account_id, actor_username)
+                SELECT id, 'STAFF', ?, ?, ?, ? FROM service_requests WHERE assignee_id = ? AND status <> 'RESOLVED'
+                """, staffLabel, change, actorId, actorUsername, staffId);
+    }
+
     public void recordChange(UUID id, String field, String oldValue, String newValue, UUID actorId, String actorUsername) {
         jdbc.update("""
                 INSERT INTO request_history (request_id, field, old_value, new_value, actor_account_id, actor_username)

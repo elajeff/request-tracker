@@ -36,6 +36,11 @@ test('staff lifecycle keeps assignments, history and reloads consistent', async 
   await pending.selectOption(person.id);
   await mutate(page, 'PATCH', `/api/staff/${person.id}/active`, () => row.getByRole('button', { name: 'Deactivate', exact: true }).click());
   await expect(row).toContainText('Inactive');
+  await expect(card).toContainText(`Assigned staff: ${renamed} (inactive)`);
+  await card.getByText('Change history', { exact: true }).click();
+  await expect(card.getByRole('list', { name: `Change history for ${prefix}` }).getByRole('listitem'))
+    .toContainText([`${renamed} was deactivated`, `Unassigned → ${prefix}`, 'Created']);
+  await expect(card.getByRole('list', { name: `Change history for ${prefix}` })).not.toContainText('[');
   await expect(select).toHaveValue(person.id);
   await expect(select.locator('option', { hasText: person.name })).toHaveJSProperty('disabled', true);
   await expect(pending).toHaveValue('');
@@ -52,6 +57,13 @@ test('staff lifecycle keeps assignments, history and reloads consistent', async 
   await expect(staffRow(page, person)).toContainText('Active');
   await page.locator('#staff-management-root').screenshot({ path: '/results/staff.png' });
   expect(await api(request, 'GET', `/api/requests/${assigned.id}`)).toMatchObject({ assignee: renamed, assigneeActive: true });
+  const namesake = await api(request, 'POST', '/api/staff', { name: renamed });
+  await api(request, 'PATCH', `/api/requests/${assigned.id}/assignment`, { staffId: namesake.id });
+  await page.getByRole('searchbox', { name: 'Search requests' }).fill(prefix);
+  await expand(card);
+  await card.getByText('Change history', { exact: true }).click();
+  await expect(card.getByRole('list', { name: `Change history for ${prefix}` }).getByRole('listitem').first())
+    .toContainText(`${renamed} (${person.id.slice(0, 8)}) → ${renamed} (${namesake.id.slice(0, 8)})`);
 });
 
 test('staff empty, load retry, validation and failed save retain usable drafts', async ({ page, request }) => {

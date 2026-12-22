@@ -54,7 +54,10 @@ export function RequestSummary({
         {support && request.requester && (
           <span>Requested by {request.requester}</span>
         )}
-        <span>Assigned staff: {request.assignee ?? "Unassigned"}</span>
+        <span>
+          Assigned staff: {request.assignee ?? "Unassigned"}
+          {request.assigneeActive === false && " (inactive)"}
+        </span>
       </div>
     </summary>
   );

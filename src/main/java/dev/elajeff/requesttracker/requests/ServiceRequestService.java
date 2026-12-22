@@ -144,8 +144,8 @@ public class ServiceRequestService {
             }
         }
         repository.updateAssignment(id, staffId);
-        recordChange(account, id, "ASSIGNEE", assignmentLabel(current.assignee(), current.assigneeId()),
-                selected == null ? null : assignmentLabel(selected.name(), selected.id()));
+        recordChange(account, id, "ASSIGNEE", SupportStaff.historyLabel(current.assignee(), current.assigneeId()),
+                selected == null ? null : SupportStaff.historyLabel(selected.name(), selected.id()));
         return findVisible(account, id);
     }
 
@@ -187,10 +187,6 @@ public class ServiceRequestService {
         } catch (NumberFormatException error) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid " + name + " cursor");
         }
-    }
-
-    private static String assignmentLabel(String name, UUID id) {
-        return id == null ? null : name + " [" + id + "]";
     }
 
     /** Requesters only see their own requests; support sees all of them. */
