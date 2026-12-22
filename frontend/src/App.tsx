@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useSession } from "./useSession";
+import { keepDraftsFor } from "./useDraft";
 import { errorMessage } from "./helpers";
 import { Dashboard } from "./Dashboard";
 
@@ -63,6 +64,7 @@ export function App() {
           onSessionEnded={() => void auth.refresh()}
           logout={async () => {
             await auth.api<void>("/api/session/logout", { method: "POST" });
+            keepDraftsFor(null);
             auth.clear("Signed out.");
             await auth.refresh();
           }}

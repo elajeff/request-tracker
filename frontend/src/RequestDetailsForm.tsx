@@ -1,5 +1,5 @@
-import { useState } from "react";
 import type { SaveRequest, ServiceRequest } from "./types";
+import { useDraft } from "./useDraft";
 
 export function RequestDetailsForm({
   request,
@@ -15,13 +15,17 @@ export function RequestDetailsForm({
   /** Gets the control that closed the form. */
   onClose: (control: HTMLElement) => void;
 }) {
-  // What the edit started from, so the server can refuse to overwrite a newer change.
-  const [original] = useState({
+  const [draft, setDraft, discardDraft] = useDraft(`edit:${request.id}`, {
     title: request.title,
     description: request.description,
+    // What the edit started from, so the server can refuse to overwrite a newer change.
+    original: { title: request.title, description: request.description },
   });
-  const [title, setTitle] = useState(original.title);
-  const [description, setDescription] = useState(original.description);
+  const { title, description, original } = draft;
+  function close(control: HTMLElement) {
+    discardDraft();
+    onClose(control);
+  }
   return (
     <form
       className="request-edit-form"
@@ -46,7 +50,7 @@ export function RequestDetailsForm({
             description: item.description,
           }),
           message: "Request details updated.",
-          onSaved: () => onClose(form),
+          onSaved: () => close(form),
         });
       }}
     >
@@ -58,7 +62,9 @@ export function RequestDetailsForm({
           maxLength={120}
           value={title}
           readOnly={busy}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) =>
+            setDraft({ ...draft, title: event.target.value })
+          }
         />
       </label>
       <label className="form-field">
@@ -69,7 +75,9 @@ export function RequestDetailsForm({
           maxLength={2000}
           value={description}
           readOnly={busy}
-          onChange={(event) => setDescription(event.target.value)}
+          onChange={(event) =>
+            setDraft({ ...draft, description: event.target.value })
+          }
         />
       </label>
       <div className="edit-actions">
@@ -80,7 +88,7 @@ export function RequestDetailsForm({
           type="button"
           className="button button-secondary"
           disabled={busy}
-          onClick={(event) => onClose(event.currentTarget)}
+          onClick={(event) => close(event.currentTarget)}
         >
           Cancel
         </button>
