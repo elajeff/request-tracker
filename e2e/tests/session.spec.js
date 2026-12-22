@@ -57,6 +57,17 @@ test('invalidated server session clears private content and permits a fresh logi
   await expect(page.getByText('API unavailable', { exact: true })).toHaveCount(0);
 });
 
+test('a wrong password clears the password and keeps the username', async ({ page }) => {
+  await page.goto('/');
+  const username = page.getByRole('textbox', { name: 'Username', exact: true });
+  await username.fill('e2e-support');
+  await page.getByLabel('Password', { exact: true }).fill('not-the-password');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByText('Invalid username or password', { exact: true })).toBeVisible();
+  await expect(username).toHaveValue('e2e-support');
+  await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
+});
+
 test('the sign-in page says when the backend is slow to answer', async ({ page }) => {
   let answer;
   const held = new Promise(resolve => { answer = resolve; });

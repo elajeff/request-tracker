@@ -1,6 +1,7 @@
 package dev.elajeff.requesttracker.security;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -79,10 +80,11 @@ public class AccountRepository implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) {
+        // Usernames are stored in lowercase. Phone keyboards capitalise the first letter.
         return jdbc.query("SELECT username, password_hash, role, enabled FROM login_accounts WHERE username = ?",
                 (row, number) -> User.withUsername(row.getString("username"))
                         .password(row.getString("password_hash")).roles(row.getString("role"))
-                        .disabled(!row.getBoolean("enabled")).build(), username).stream().findFirst()
+                        .disabled(!row.getBoolean("enabled")).build(), username.toLowerCase(Locale.ROOT)).stream().findFirst()
                 .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));
     }
 }

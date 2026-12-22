@@ -77,7 +77,7 @@ export function App() {
               if (busy) return;
               const form = event.currentTarget;
               const data = new FormData(form);
-              form.reset();
+              (form.elements.namedItem("password") as HTMLInputElement).value = "";
               await signIn(
                 String(data.get("username")),
                 String(data.get("password")),
@@ -102,7 +102,7 @@ export function App() {
                 required
               />
             </label>
-            {/* The form is cleared on submit, so skip validation while busy and let the busy guard stop the press. */}
+            {/* The password is cleared on submit, so skip validation while busy and let the busy guard stop the press. */}
             <button
               className="button button-primary"
               disabled={!auth.session}
