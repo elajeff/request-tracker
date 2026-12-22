@@ -461,6 +461,28 @@ test('a new request goes below urgent ones, and support can list only urgent one
   await expect(page.getByRole('article', { name: `${token} third` })).toHaveCount(0);
 });
 
+test('the queue picks up new requests by itself, but waits while a card is open', async ({ page, request }) => {
+  const token = 'dashboard-auto-refresh';
+  await page.clock.install();
+  await loginUi(page);
+  await page.getByRole('searchbox', { name: 'Search requests' }).fill(token);
+  await expect(page.getByText('0 matching requests loaded')).toBeVisible();
+  await seed(request, `${token} first`);
+  await page.clock.runFor(35_000);
+  const first = page.getByRole('article', { name: `${token} first`, exact: true });
+  await expect(first).toBeVisible();
+
+  await expand(first);
+  await seed(request, `${token} second`);
+  let asked = 0;
+  page.on('request', sent => { if (new URL(sent.url()).pathname === '/api/requests') asked++; });
+  await page.clock.runFor(35_000);
+  expect(asked).toBe(0);
+  await expand(first);
+  await page.clock.runFor(5_000);
+  await expect(page.getByRole('article', { name: `${token} second`, exact: true })).toBeVisible();
+});
+
 test('Load more shows a request that turned urgent after the first page', async ({ page, request }) => {
   const token = 'dashboard-turned-urgent';
   const first = await seed(request, `${token} first`);

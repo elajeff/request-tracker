@@ -63,7 +63,7 @@ Requests created before accounts existed have no owner, so only SUPPORT can see 
 
 401 means you are not signed in; 403 means you lack permission or the CSRF token is wrong.
 
-Sessions are stored in PostgreSQL, so several backend replicas share them, and expire after 30 minutes idle. The `RTSESSION` cookie is HttpOnly, SameSite=Lax and Secure. Set `SESSION_COOKIE_SECURE=false` only for local HTTP (Helm: `backend.sessionCookieSecure`).
+Sessions are stored in PostgreSQL, so several backend replicas share them, and expire after 30 minutes idle. The queue stops updating itself after 10 minutes without mouse or keyboard use, so a forgotten page doesn't keep its session alive. The `RTSESSION` cookie is HttpOnly, SameSite=Lax and Secure. Set `SESSION_COOKIE_SECURE=false` only for local HTTP (Helm: `backend.sessionCookieSecure`).
 
 ## Endpoints without login
 
