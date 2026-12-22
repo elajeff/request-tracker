@@ -80,7 +80,7 @@ A new image on the registry doesn't redeploy the app. Point it at the new tag:
 az containerapp update --resource-group request-tracker --name request-tracker --image ghcr.io/elajeff/request-tracker:<commit-sha>
 ```
 
-To run a fork's code, enable workflows in the fork's **Actions** tab, change the two image tags in `.github/workflows/image.yml` to your own lowercase `ghcr.io/<user>/request-tracker`, and push to `main`. Use that name in the commands above. The commands pass no registry login, so check in the package settings that the package is public.
+To run a fork's code, enable workflows in the fork's **Actions** tab, change the two image tags in `.github/workflows/image.yml` to your own lowercase `ghcr.io/<user>/request-tracker`, and push to `main`. The image is published after CI passes. Use that name in the commands above. The commands pass no registry login, so check in the package settings that the package is public.
 
 ## Cost
 

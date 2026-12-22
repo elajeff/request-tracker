@@ -1,7 +1,9 @@
 name: Image
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -12,10 +14,19 @@ permissions:
 jobs:
   publish:
     name: Publish container image
+    # Only after CI passed for a push to main, or when started by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
+    env:
+      # The commit CI tested, which may no longer be the tip of main.
+      COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
@@ -32,4 +43,4 @@ jobs:
           push: true
           tags: |
             ghcr.io/elajeff/request-tracker:latest
-            ghcr.io/elajeff/request-tracker:${{ github.sha }}
+            ghcr.io/elajeff/request-tracker:${{ env.COMMIT }}
