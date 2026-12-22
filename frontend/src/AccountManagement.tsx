@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import type { Account, Api, Role } from "./types";
+import { AccountRow } from "./AccountRow";
 import { ListPanel } from "./ListPanel";
 import { usePagedList } from "./usePagedList";
 
@@ -39,6 +40,24 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
   const [newRole, setNewRole] = useState<Role>("REQUESTER");
   const [newEmail, setNewEmail] = useState("");
 
+  // For the changes the server answers with the updated account.
+  function save(
+    path: string,
+    method: string,
+    body: object,
+    success: string,
+    created = false,
+  ) {
+    return run(async () => {
+      show(await api<Account>(path, { method, body: JSON.stringify(body) }));
+      if (created) {
+        setNewUsername("");
+        setNewPassword("");
+        setNewEmail("");
+      }
+    }, success);
+  }
+
   function create() {
     if (!USERNAME_PATTERN.test(newUsername)) {
       setError(
@@ -51,23 +70,19 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
       setError(problem);
       return;
     }
-    void run(async () => {
-      show(
-        await api<Account>("/api/accounts", {
-          method: "POST",
-          body: JSON.stringify({
-            username: newUsername,
-            role: newRole,
-            password: newPassword,
-            // Left out when empty: backends without account emails reject the field.
-            email: newEmail.trim() || undefined,
-          }),
-        }),
-      );
-      setNewUsername("");
-      setNewPassword("");
-      setNewEmail("");
-    }, "Account created.");
+    void save(
+      "/api/accounts",
+      "POST",
+      {
+        username: newUsername,
+        role: newRole,
+        password: newPassword,
+        // Left out when empty: backends without account emails reject the field.
+        email: newEmail.trim() || undefined,
+      },
+      "Account created.",
+      true,
+    );
   }
 
   async function resetPassword(account: Account, password: string) {
@@ -165,177 +180,33 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
             own={account.username === username}
             disabled={disabled}
             changeRole={(role) =>
-              run(async () => {
-                show(
-                  await api<Account>(`/api/accounts/${account.username}/role`, {
-                    method: "PATCH",
-                    body: JSON.stringify({ role }),
-                  }),
-                );
-              }, "Role changed.")
+              save(
+                `/api/accounts/${account.username}/role`,
+                "PATCH",
+                { role },
+                "Role changed.",
+              )
             }
             toggle={() =>
-              void run(
-                async () => {
-                  show(
-                    await api<Account>(
-                      `/api/accounts/${account.username}/enabled`,
-                      {
-                        method: "PATCH",
-                        body: JSON.stringify({ enabled: !account.enabled }),
-                      },
-                    ),
-                  );
-                },
+              void save(
+                `/api/accounts/${account.username}/enabled`,
+                "PATCH",
+                { enabled: !account.enabled },
                 account.enabled ? "Account disabled." : "Account enabled.",
               )
             }
             resetPassword={(password) => resetPassword(account, password)}
             saveEmail={(email) =>
-              run(async () => {
-                show(
-                  await api<Account>(
-                    `/api/accounts/${account.username}/email`,
-                    {
-                      method: "PUT",
-                      body: JSON.stringify({ email }),
-                    },
-                  ),
-                );
-              }, "Email saved.")
+              save(
+                `/api/accounts/${account.username}/email`,
+                "PUT",
+                { email },
+                "Email saved.",
+              )
             }
           />
         ))}
       </ListPanel>
     </details>
-  );
-}
-
-function AccountRow({
-  account,
-  own,
-  disabled,
-  changeRole,
-  toggle,
-  resetPassword,
-  saveEmail,
-}: {
-  account: Account;
-  own: boolean;
-  disabled: boolean;
-  changeRole: (role: Role) => Promise<boolean>;
-  toggle: () => void;
-  resetPassword: (password: string) => Promise<boolean>;
-  saveEmail: (email: string) => Promise<boolean>;
-}) {
-  // Null until edited, so the boxes follow what the server last sent.
-  const [roleChoice, setRoleChoice] = useState<Role | null>(null);
-  const [password, setPassword] = useState("");
-  const [emailDraft, setEmailDraft] = useState<string | null>(null);
-  const role = roleChoice ?? account.role;
-  const email = emailDraft ?? account.email ?? "";
-  const emailUnchanged = email.trim() === (account.email ?? "");
-  async function submitEmail() {
-    if (disabled || emailUnchanged) return;
-    if (await saveEmail(email.trim())) setEmailDraft(null);
-  }
-  return (
-    <form
-      className="record account-record"
-      aria-label={`Account ${account.username}`}
-      noValidate
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (await resetPassword(password)) setPassword("");
-      }}
-    >
-      <small>
-        {[
-          own ? `${account.username} (you)` : account.username,
-          account.role === "SUPPORT" ? "Support" : "Requester",
-          account.enabled ? "Active" : "Disabled",
-          ...(account.locked ? ["Locked in the demo"] : []),
-        ].join(" · ")}
-      </small>
-      {/* Only another support user can change your role or disable you, so nobody locks themselves out. */}
-      {!own && !account.locked && (
-        <>
-          <select
-            aria-label={`Role for ${account.username}`}
-            value={role}
-            disabled={disabled}
-            onChange={(event) => setRoleChoice(event.target.value as Role)}
-          >
-            <option value="REQUESTER">Requester</option>
-            <option value="SUPPORT">Support</option>
-          </select>
-          <button
-            className="button button-secondary"
-            type="button"
-            aria-disabled={disabled || role === account.role}
-            onClick={async () => {
-              if (disabled || role === account.role) return;
-              await changeRole(role);
-              // A failed save goes back to the role the account really has.
-              setRoleChoice(null);
-            }}
-          >
-            Save role
-          </button>
-          <button
-            className="button button-secondary"
-            type="button"
-            aria-disabled={disabled}
-            onClick={toggle}
-          >
-            {account.enabled ? "Disable" : "Enable"}
-          </button>
-        </>
-      )}
-      {!account.locked && (
-        <>
-          <label className="form-field">
-            <span>Email</span>
-            <input
-              type="email"
-              aria-label={`Email for ${account.username}`}
-              value={email}
-              maxLength={254}
-              autoComplete="off"
-              readOnly={disabled}
-              onChange={(event) => setEmailDraft(event.target.value)}
-              onKeyDown={(event) => {
-                // Enter would otherwise submit the form, which resets the password.
-                if (event.key !== "Enter") return;
-                event.preventDefault();
-                void submitEmail();
-              }}
-            />
-          </label>
-          <button
-            className="button button-secondary"
-            type="button"
-            aria-disabled={disabled || emailUnchanged}
-            onClick={submitEmail}
-          >
-            Save email
-          </button>
-          <label className="form-field">
-            <span>New password</span>
-            <input
-              type="password"
-              aria-label={`New password for ${account.username}`}
-              value={password}
-              autoComplete="new-password"
-              readOnly={disabled}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-          </label>
-          <button className="button button-secondary" aria-disabled={disabled}>
-            Reset password
-          </button>
-        </>
-      )}
-    </form>
   );
 }
