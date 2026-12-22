@@ -1,4 +1,9 @@
-import type { RequestPriority, RequestStatus, SupportStaff } from "./types";
+import type {
+  RequestPriority,
+  RequestStatus,
+  Role,
+  SupportStaff,
+} from "./types";
 
 export const requestStatuses: RequestStatus[] = [
   "NEW",
@@ -6,6 +11,7 @@ export const requestStatuses: RequestStatus[] = [
   "RESOLVED",
 ];
 export const requestPriorities: RequestPriority[] = ["HIGH", "MEDIUM", "LOW"];
+export const roles: Role[] = ["REQUESTER", "SUPPORT"];
 
 export const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Unexpected error.";

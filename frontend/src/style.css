@@ -303,7 +303,8 @@ h1 {
   box-shadow: 0 3px 15px #25345605;
 }
 
-.queue-panel {
+.queue-panel,
+.create-panel {
   padding: 23px;
 }
 
@@ -355,11 +356,6 @@ h1 {
   outline: none;
   color: var(--ink);
   font-size: 11px;
-}
-
-.search-field:focus-within {
-  border-color: var(--focus);
-  box-shadow: 0 0 0 3px #3459d70c;
 }
 
 .notice {
@@ -483,7 +479,8 @@ details[open] > .request-summary::before {
   background: var(--blue-tint);
 }
 
-.status-in-progress {
+.status-in-progress,
+.priority-medium {
   color: var(--amber);
   background: var(--amber-tint);
 }
@@ -496,11 +493,6 @@ details[open] > .request-summary::before {
 .priority-high {
   color: var(--red);
   background: var(--red-tint);
-}
-
-.priority-medium {
-  color: var(--amber);
-  background: var(--amber-tint);
 }
 
 .priority-low {
@@ -577,6 +569,7 @@ details[open] > .request-summary::before {
   font-size: 11px;
 }
 
+.search-field:focus-within,
 .control-select:focus,
 .form-field input:focus,
 .form-field textarea:focus,
@@ -610,10 +603,6 @@ details[open] > .request-summary::before {
   color: var(--muted);
   font-size: 11px;
   line-height: 1.6;
-}
-
-.create-panel {
-  padding: 23px;
 }
 
 .create-icon {

@@ -11,7 +11,6 @@ interface Props {
   onSaved: (person: SupportStaff) => void;
 }
 
-const staffId = (person: SupportStaff) => person.id;
 const normalize = (query: string) => query.trim();
 const matches = (person: SupportStaff, search: string) =>
   person.name.toLowerCase().includes(search.toLowerCase());
@@ -19,28 +18,16 @@ const matches = (person: SupportStaff, search: string) =>
 export function StaffManagement({ api, onPage, onSaved }: Props) {
   const list = usePagedList<SupportStaff>(api, {
     path: "/api/staff",
-    key: staffId,
     compare: compareStaff,
     normalize,
     matches,
     loadFailed: "Could not load staff",
     saveFailed: "Could not save staff",
     onPage,
+    onSaved,
   });
-  const { items: people, disabled, setError, run, show } = list;
+  const { items: people, disabled, setError, save } = list;
   const [name, setName] = useState("");
-
-  function save(path: string, method: string, body: object, created = false) {
-    return run(async () => {
-      const person = await api<SupportStaff>(path, {
-        method,
-        body: JSON.stringify(body),
-      });
-      show(person);
-      if (created) setName("");
-      onSaved(person);
-    }, "Staff saved.");
-  }
 
   function valid(value: string) {
     if (!value.trim() || value.trim().length > 120) {
@@ -59,10 +46,11 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
       <form
         id="staff-create-form"
         noValidate
-        onSubmit={(event) => {
+        onSubmit={async (event) => {
           event.preventDefault();
-          if (valid(name))
-            void save("/api/staff", "POST", { name: name.trim() }, true);
+          const body = { name: name.trim() };
+          if (valid(name) && (await save("", "POST", body, "Staff saved.")))
+            setName("");
         }}
       >
         <label className="form-field">
@@ -92,14 +80,20 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
             disabled={disabled}
             rename={async (value) =>
               valid(value) &&
-              (await save(`/api/staff/${person.id}`, "PUT", {
-                name: value.trim(),
-              }))
+              (await save(
+                `/${person.id}`,
+                "PUT",
+                { name: value.trim() },
+                "Staff saved.",
+              ))
             }
             toggle={() =>
-              void save(`/api/staff/${person.id}/active`, "PATCH", {
-                active: !person.active,
-              })
+              void save(
+                `/${person.id}/active`,
+                "PATCH",
+                { active: !person.active },
+                "Staff saved.",
+              )
             }
           />
         ))}

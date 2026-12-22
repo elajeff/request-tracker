@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Api, Page } from "./types";
-import { errorMessage } from "./helpers";
+import { errorMessage, uniqueById } from "./helpers";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
 interface Options<T> {
   path: string;
-  /** Tells items apart when merging pages. */
-  key: (item: T) => string;
-  /** The order the server pages in. Defaults to ordering by `key`. */
-  compare?: (a: T, b: T) => number;
+  /** The order the server pages in. */
+  compare: (a: T, b: T) => number;
   /** Turns the search box text into the text sent to the server. */
   normalize: (query: string) => string;
   /** Tells whether a saved item still belongs in the list for this search. */
@@ -18,19 +16,7 @@ interface Options<T> {
   loadFailed: string;
   saveFailed: string;
   onPage?: (items: T[]) => void;
-}
-
-function merge<T>(
-  previous: T[],
-  incoming: T[],
-  key: (item: T) => string,
-  compare = (a: T, b: T) => key(a).localeCompare(key(b)),
-) {
-  return [
-    ...new Map(
-      [...previous, ...incoming].map((item) => [key(item), item]),
-    ).values(),
-  ].sort(compare);
+  onSaved?: (item: T) => void;
 }
 
 /**
@@ -38,17 +24,17 @@ function merge<T>(
  * and runs one save at a time. A new search aborts the load in flight, and
  * nothing is saved while a page loads.
  */
-export function usePagedList<T>(
+export function usePagedList<T extends { id: string }>(
   api: Api,
   {
     path,
-    key,
     compare,
     normalize,
     matches,
     loadFailed,
     saveFailed,
     onPage,
+    onSaved,
   }: Options<T>,
 ) {
   const [items, setItems] = useState<T[]>([]);
@@ -84,7 +70,7 @@ export function usePagedList<T>(
         });
         if (controller.signal.aborted) return;
         setItems((previous) =>
-          merge(after ? previous : [], page.items, key, compare),
+          uniqueById([...(after ? previous : []), ...page.items]).sort(compare),
         );
         setCursor(page.nextCursor);
         onPage?.(page.items);
@@ -96,7 +82,7 @@ export function usePagedList<T>(
         if (inFlight.current === controller) setLoading(false);
       }
     },
-    [api, path, key, compare, search, loadFailed, onPage],
+    [api, path, compare, search, loadFailed, onPage],
   );
 
   useEffect(() => {
@@ -128,6 +114,27 @@ export function usePagedList<T>(
     }
   }
 
+  /** Sends a change that the server answers with the saved item, and shows that item. */
+  function save(
+    itemPath: string,
+    method: string,
+    body: object,
+    success: string,
+  ) {
+    return run(async () => {
+      const saved = await api<T>(path + itemPath, {
+        method,
+        body: JSON.stringify(body),
+      });
+      setItems((previous) =>
+        uniqueById([...previous, saved])
+          .sort(compare)
+          .filter((item) => matches(item, search)),
+      );
+      onSaved?.(saved);
+    }, success);
+  }
+
   return {
     items,
     cursor,
@@ -142,12 +149,7 @@ export function usePagedList<T>(
     setError,
     load,
     run,
-    show: (item: T) =>
-      setItems((previous) =>
-        merge(previous, [item], key, compare).filter((kept) =>
-          matches(kept, search),
-        ),
-      ),
+    save,
     changeQuery(text: string) {
       setQuery(text);
       if (normalize(text) === search) return;
