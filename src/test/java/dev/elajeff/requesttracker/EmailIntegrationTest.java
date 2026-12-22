@@ -8,12 +8,10 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-import org.springframework.transaction.support.TransactionTemplate;
 import dev.elajeff.requesttracker.email.EmailSender;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -25,20 +23,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 // Nothing listens on port 1, so no email leaves the tests.
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"server.servlet.session.cookie.secure=false", "spring.mail.host=127.0.0.1",
-                "spring.mail.port=1",
-                // The tests run the sender themselves.
-                "mail.send-delay=PT1H"})
+@TestPropertySource(properties = {"spring.mail.host=127.0.0.1", "spring.mail.port=1",
+        // The tests run the sender themselves.
+        "mail.send-delay=PT1H"})
 class EmailIntegrationTest extends SupportApiTest {
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private EmailSender sender;
-    @Autowired private TransactionTemplate transactions;
     @MockitoSpyBean private JavaMailSenderImpl mail;
 
     @Test
     void supportChangesQueueAnEmailForTheOwner() throws Exception {
-        String name = "user-" + UUID.randomUUID();
+        String name = username();
         var owner = requester(name, "owner@example.com");
         String id = create(owner, "Printer\r\nBcc: someone@example.com");
         assertEquals(201, owner.send("POST", "/api/requests/" + id + "/comments", "{\"body\":\"Any news?\"}").statusCode());
@@ -62,8 +56,8 @@ class EmailIntegrationTest extends SupportApiTest {
 
     @Test
     void ownersWithoutAnAddressOrDisabledGetNoEmail() throws Exception {
-        String withoutAddress = create(requester("user-" + UUID.randomUUID(), null), "No address");
-        String name = "user-" + UUID.randomUUID();
+        String withoutAddress = create(requester(username(), null), "No address");
+        String name = username();
         String disabled = create(requester(name, "disabled@example.com"), "Disabled owner");
         accounts.setEnabled(name, false);
         for (String id : List.of(withoutAddress, disabled)) {
@@ -110,7 +104,7 @@ class EmailIntegrationTest extends SupportApiTest {
     }
 
     private String queueFirstInLine() throws Exception {
-        String id = create(requester("user-" + UUID.randomUUID(), "owner@example.com"), "Printer");
+        String id = create(requester(username(), "owner@example.com"), "Printer");
         assertEquals(201, support.send("POST", "/api/requests/" + id + "/comments", "{\"body\":\"On it\"}").statusCode());
         dueFirst(id);
         return id;

@@ -7,12 +7,10 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import dev.elajeff.requesttracker.history.HistoryField;
 import dev.elajeff.requesttracker.history.RequestHistoryRepository;
 import dev.elajeff.requesttracker.staff.StaffService;
-import org.springframework.boot.test.context.SpringBootTest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.eq;
@@ -20,12 +18,8 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "server.servlet.session.cookie.secure=false")
 class ServiceRequestIntegrationTest extends SupportApiTest {
 
-    @Autowired
-    private JdbcTemplate jdbc;
 
     @Autowired
     private StaffService staff;

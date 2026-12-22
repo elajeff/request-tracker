@@ -4,29 +4,21 @@ import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"server.servlet.session.cookie.secure=false", "demo.password=demo-password-for-tests",
-                "demo.owner=demo-owner"})
+@TestPropertySource(properties = {"demo.password=demo-password-for-tests", "demo.owner=demo-owner"})
 class AccountAdminIntegrationTest extends SupportApiTest {
     @Value("${demo.password}") private String demoPassword;
-    @Autowired private JdbcTemplate jdbc;
-    @Autowired private TransactionTemplate transactions;
     @Autowired private PasswordEncoder passwords;
 
     @Test
@@ -212,7 +204,7 @@ class AccountAdminIntegrationTest extends SupportApiTest {
     @Test
     void pageLoadResetsDemoDataLastResetOverAnHourAgo() throws Exception {
         saveDemoOwner();
-        assertEquals(201, send("POST", "/api/requests", Map.of("title", "Visitor request", "description", "Old")).statusCode());
+        create(support, "Visitor request");
         jdbc.update("UPDATE demo_reset SET last_reset_at = now() - interval '61 minutes'");
 
         // The reset deletes the account this page load is signed in to.
@@ -238,25 +230,14 @@ class AccountAdminIntegrationTest extends SupportApiTest {
     @Test
     void demoResetWaitsForARequestChangeAndDeletesItsHistoryToo() throws Exception {
         saveDemoOwner();
-        String id = json.readTree(send("POST", "/api/requests", Map.of("title", "Changing", "description", "Old")).body())
-                .get("id").asString();
+        String id = create(support, "Changing");
         jdbc.update("UPDATE demo_reset SET last_reset_at = now() - interval '61 minutes'");
 
         var pageLoad = transactions.execute(status -> {
             // What the escalation job does while it holds a request.
             jdbc.update("UPDATE service_requests SET urgent = TRUE WHERE id = ?::uuid", id);
             jdbc.update("INSERT INTO request_history (request_id, field, new_value) VALUES (?::uuid, 'URGENT', 'Yes')", id);
-            var reset = CompletableFuture.supplyAsync(() -> {
-                try {
-                    return support.send("GET", "/api/session", null);
-                } catch (Exception error) {
-                    throw new CompletionException(error);
-                }
-            });
-            while (!reset.isDone() && jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) == 0) {
-                Thread.onSpinWait();
-            }
-            return reset;
+            return sendUntilBlocked(support, "GET", "/api/session", null);
         });
 
         assertEquals(200, pageLoad.get(10, TimeUnit.SECONDS).statusCode());
@@ -264,22 +245,12 @@ class AccountAdminIntegrationTest extends SupportApiTest {
 
     @Test
     void commentOnARequestTheDemoResetDeletedGetsNotFound() throws Exception {
-        String id = json.readTree(send("POST", "/api/requests", Map.of("title", "Reset away", "description", "Old")).body())
-                .get("id").asString();
+        String id = create(support, "Reset away");
 
         var comment = transactions.execute(status -> {
             // What the demo reset holds while it deletes the requests.
             jdbc.execute("LOCK TABLE service_requests IN EXCLUSIVE MODE");
-            var posted = CompletableFuture.supplyAsync(() -> {
-                try {
-                    return send("POST", "/api/requests/" + id + "/comments", Map.of("body", "Too late"));
-                } catch (Exception error) {
-                    throw new CompletionException(error);
-                }
-            });
-            while (!posted.isDone() && jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) == 0) {
-                Thread.onSpinWait();
-            }
+            var posted = sendUntilBlocked(support, "POST", "/api/requests/" + id + "/comments", "{\"body\":\"Too late\"}");
             jdbc.update("DELETE FROM request_history WHERE request_id = ?::uuid", id);
             jdbc.update("DELETE FROM service_requests WHERE id = ?::uuid", id);
             return posted;
@@ -293,10 +264,6 @@ class AccountAdminIntegrationTest extends SupportApiTest {
                 INSERT INTO login_accounts (id, username, password_hash, role) VALUES (?, 'demo-owner', ?, 'SUPPORT')
                 ON CONFLICT (username) DO NOTHING
                 """, UUID.randomUUID(), passwords.encode(password()));
-    }
-
-    private HttpResponse<String> send(String method, String path, Object body) throws Exception {
-        return support.send(method, path, body == null ? null : json.writeValueAsString(body));
     }
 
     private JsonNode read(HttpResponse<String> response) throws Exception {

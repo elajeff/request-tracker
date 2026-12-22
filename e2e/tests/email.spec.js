@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { createRequest, csrfHeaders, expand, loginApi, loginUi, mutate, signIn } from './auth.js';
+import { api, createRequest, expand, loginApi, loginUi, mutate, requestCard, signIn } from './auth.js';
 
 const mailpit = 'http://mailpit:8025/api/v1';
 
@@ -10,14 +10,11 @@ test('a requester with an email gets mail when support comments and changes the 
   const password = `first-${randomUUID()}`;
   const title = `${username} printer is offline`;
   await loginApi(request);
-  const account = await request.post('/api/accounts', {
-    headers: await csrfHeaders(request), data: { username, role: 'REQUESTER', password, email },
-  });
-  expect(account.status()).toBe(201);
+  await api(request, 'POST', '/api/accounts', { username, role: 'REQUESTER', password, email });
 
   await signIn(page, username, password);
   const created = await createRequest(page, title, 'Nothing prints since this morning');
-  const card = page.getByRole('article', { name: title, exact: true });
+  const card = requestCard(page, title);
   await expect(card.getByText(/^Respond by /)).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
 

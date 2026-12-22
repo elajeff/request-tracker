@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { api, createRequest, expand, loginApi, loginUi } from './auth.js';
+import {
+  api, createRequest, expand, holdResponse, loginApi, loginUi, requestCard, requestTitles as titles,
+} from './auth.js';
 
-const titles = page => page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
 const directory = page => page.getByRole('form', { name: /^Staff / });
 
 test("a request created under a status filter it can't match stays out of the list", async ({ page }) => {
@@ -39,10 +40,10 @@ test('a save while more requests load keeps the pages already loaded', async ({ 
     await page.getByRole('button', { name: 'Load more requests' }).click();
     await dispatched;
     const title = `${token} 27`;
-    await expand(page.getByRole('article', { name: title, exact: true }));
+    await expand(requestCard(page, title));
     await page.getByRole('combobox', { name: `Status for ${title}` }).selectOption('IN_PROGRESS');
     await page.getByRole('button', { name: `Save status for ${title}` }).click();
-    await expect(page.getByRole('article', { name: title, exact: true }).locator(':scope > .notice')).toContainText('Status updated');
+    await expect(requestCard(page, title).locator(':scope > .notice')).toContainText('Status updated');
     release();
     await expect(titles(page)).toHaveCount(28);
     await expect(page.getByRole('combobox', { name: `Status for ${title}` })).toHaveValue('IN_PROGRESS');
@@ -81,24 +82,15 @@ test('staff backend search stays paginated, resets when cleared and rejects slow
   await expect(directory(page)).toHaveCount(35);
   await page.getByRole('searchbox', { name: 'Search staff' }).fill('');
   await expect(directory(page)).toHaveCount(25);
-  const { promise: held, resolve: release } = Promise.withResolvers();
-  const { promise: finished, resolve: finish } = Promise.withResolvers();
-  await page.route('**/api/staff?*', async route => {
-    if (new URL(route.request().url()).searchParams.get('q') === token) {
-      const response = await route.fetch();
-      await held;
-      await route.fulfill({ response }).catch(() => {});
-      finish();
-    } else await route.continue();
-  });
-  const pending = page.waitForRequest(r => new URL(r.url()).pathname === '/api/staff' && new URL(r.url()).searchParams.get('q') === token);
+  const oldSearch = await holdResponse(page, '**/api/staff?*',
+    { matches: sent => new URL(sent.url()).searchParams.get('q') === token });
   await page.getByRole('searchbox', { name: 'Search staff' }).fill(token);
-  await pending;
+  await oldSearch.answered;
   await page.getByRole('searchbox', { name: 'Search staff' }).fill(target.name);
   await expect(directory(page)).toHaveCount(1);
   await expect(page.getByRole('form', { name: `Staff ${target.name}`, exact: true })).toBeVisible();
-  release();
-  await finished;
+  oldSearch.release();
+  await oldSearch.delivered;
   await expect(directory(page)).toHaveCount(1);
   await staffSearch.fill(`${token} absent`);
   await expect(page.getByText('No matching staff.', { exact: true })).toBeVisible();

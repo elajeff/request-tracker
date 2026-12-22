@@ -5,25 +5,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "server.servlet.session.cookie.secure=false")
 class StaffIntegrationTest extends SupportApiTest {
-    @Autowired private JdbcTemplate jdbc;
-    @Autowired private TransactionTemplate transactions;
-
     @Test
     void directorySupportsCreateRenameDeactivateReactivateWithoutMergingNames() throws Exception {
         JsonNode first = staff("  Support Person  ");
@@ -54,14 +43,8 @@ class StaffIntegrationTest extends SupportApiTest {
         jdbc.update("INSERT INTO support_staff (id,name) VALUES (?,?), (?,?), (?,?), (?,?)",
                 smithTwo, token + " Smith, Jr", adams, token + " Adams", smithOne, token + " Smith, Jr",
                 adler, token + " adler");
-        List<String> listed = new ArrayList<>();
-        JsonNode page = ok("GET", "/api/staff?limit=1&q=" + token, null, 200);
-        while (true) {
-            listed.add(page.get("items").get(0).get("id").asString());
-            if (page.get("nextCursor").isNull()) break;
-            page = ok("GET", "/api/staff?limit=1&q=" + token + "&cursor=" + page.get("nextCursor").asString(), null, 200);
-        }
-        assertEquals(List.of(adams, adler, smithOne, smithTwo).stream().map(UUID::toString).toList(), listed);
+        assertEquals(List.of(adams, adler, smithOne, smithTwo).stream().map(UUID::toString).toList(),
+                allIds(support, "/api/staff?limit=1&q=" + token));
         assertEquals(400, send("GET", "/api/staff?limit=0", null).statusCode());
         assertEquals(400, send("GET", "/api/staff?cursor=bad", null).statusCode());
     }
@@ -157,17 +140,8 @@ class StaffIntegrationTest extends SupportApiTest {
 
         var waiting = transactions.execute(status -> {
             jdbc.update("UPDATE service_requests SET assignee_id = ?::uuid WHERE id = ?::uuid", first, request);
-            var assigned = CompletableFuture.supplyAsync(() -> {
-                try {
-                    return send("PATCH", "/api/requests/" + request + "/assignment", Map.of("staffId", second));
-                } catch (Exception error) {
-                    throw new CompletionException(error);
-                }
-            });
-            while (!assigned.isDone() && jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted", Integer.class) == 0) {
-                Thread.onSpinWait();
-            }
-            return assigned;
+            return sendUntilBlocked(support, "PATCH", "/api/requests/" + request + "/assignment",
+                    json.writeValueAsString(Map.of("staffId", second)));
         });
 
         assertEquals(200, waiting.get(10, TimeUnit.SECONDS).statusCode());
@@ -219,8 +193,5 @@ class StaffIntegrationTest extends SupportApiTest {
         HttpResponse<String> response = send(method, path, body);
         assertEquals(status, response.statusCode(), response.body());
         return json.readTree(response.body());
-    }
-    private HttpResponse<String> send(String method, String path, Object body) throws Exception {
-        return support.send(method, path, body == null ? null : json.writeValueAsString(body));
     }
 }

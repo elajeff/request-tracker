@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { api, createRequest, expand, loginApi, loginUi, mutate } from './auth.js';
+import {
+  api, createRequest, expand, holdResponse, loginApi, loginUi, mutate, requestCard as card, requestTitles as titles,
+} from './auth.js';
 
 const cards = page => page.getByRole('region', { name: 'Request queue' }).getByRole('article');
-const card = (page, title) => page.getByRole('article', { name: title, exact: true });
-const titles = page => cards(page).getByRole('heading', { level: 3 });
 const historyValues = history => history.getByRole('listitem').getByRole('paragraph');
 
 function queueResponse(page, parameters) {
@@ -186,21 +186,14 @@ test('refreshing comments shows new replies and keeps a comment posted during th
   await expect(comments).toHaveText(['Initial comment']);
 
   await api(request, 'POST', path, { body: 'Posted from a different session' });
-  const { promise: held, resolve: release } = Promise.withResolvers();
-  const { promise: snapshot, resolve: fetched } = Promise.withResolvers();
-  await page.route(`**${path}?*`, async route => {
-    const response = await route.fetch();
-    fetched();
-    await held;
-    await route.fulfill({ response });
-  }, { times: 1 });
+  const refresh = await holdResponse(page, `**${path}?*`, { times: 1 });
   try {
     await item.getByRole('button', { name: 'Refresh comments' }).click();
-    await snapshot;
+    await refresh.answered;
     await item.getByRole('textbox', { name: 'New comment' }).fill('Posted during refresh');
     await mutate(page, 'POST', path, () => item.getByRole('button', { name: 'Add comment' }).click());
   } finally {
-    release();
+    refresh.release();
   }
   await expect(comments).toHaveText([
     'Posted during refresh', 'Posted from a different session', 'Initial comment',
@@ -218,23 +211,16 @@ test('a comment whose save returns late is listed below a newer comment loaded b
     .getByRole('listitem').getByRole('paragraph');
   await expect(item.getByText('No comments yet.')).toBeVisible();
 
-  const { promise: held, resolve: release } = Promise.withResolvers();
-  const { promise: answered, resolve: saved } = Promise.withResolvers();
-  await page.route(`**${path}`, async route => {
-    const response = await route.fetch();
-    saved();
-    await held;
-    await route.fulfill({ response });
-  }, { times: 1 });
+  const save = await holdResponse(page, `**${path}`);
   try {
     await item.getByRole('textbox', { name: 'New comment' }).fill('Posted first');
     await item.getByRole('button', { name: 'Add comment' }).click();
-    await answered;
+    await save.answered;
     await api(request, 'POST', path, { body: 'Posted second from a different session' });
     await item.getByRole('button', { name: 'Refresh comments' }).click();
     await expect(comments).toHaveText(['Posted second from a different session', 'Posted first']);
   } finally {
-    release();
+    save.release();
   }
   await expect(item.getByRole('textbox', { name: 'New comment' })).toHaveValue('');
   await expect(comments).toHaveText(['Posted second from a different session', 'Posted first']);
