@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import dev.elajeff.requesttracker.Page;
+
 // Field rules live in AccountAdministration, which the command line uses too.
 @RestController
 @RequestMapping("/api/accounts")
@@ -25,7 +27,7 @@ public class AccountController {
     }
 
     @GetMapping
-    public AccountPage findPage(@RequestParam(required = false) String cursor,
+    public Page<AccountListItem> findPage(@RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "25") int limit,
             @RequestParam(defaultValue = "") String q) {
         return administration.findPage(cursor, limit, q);

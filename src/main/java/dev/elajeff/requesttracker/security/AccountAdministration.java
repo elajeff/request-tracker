@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import dev.elajeff.requesttracker.Page;
 import dev.elajeff.requesttracker.PageLimit;
 
 // Shared by the admin API and the command line, so both apply the same rules. Also sets up the demo accounts at startup.
@@ -55,16 +56,16 @@ public class AccountAdministration {
         });
     }
 
-    public AccountPage findPage(String cursor, int limit, String query) {
+    public Page<AccountListItem> findPage(String cursor, int limit, String query) {
         PageLimit.validate(limit);
         if (cursor != null && !validUsername(cursor)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid account cursor");
         }
         List<Account> rows = accounts.findPage(cursor, limit + 1, query.strip(),
                 demoPassword.isEmpty() ? null : demoOwner);
-        List<AccountPage.Item> items = rows.subList(0, Math.min(limit, rows.size())).stream()
-                .map(account -> new AccountPage.Item(account, isProtected(account.username()))).toList();
-        return new AccountPage(items, rows.size() > limit ? items.getLast().account().username() : null);
+        List<AccountListItem> items = rows.subList(0, Math.min(limit, rows.size())).stream()
+                .map(account -> new AccountListItem(account, isProtected(account.username()))).toList();
+        return new Page<>(items, rows.size() > limit ? items.getLast().account().username() : null);
     }
 
     @Transactional

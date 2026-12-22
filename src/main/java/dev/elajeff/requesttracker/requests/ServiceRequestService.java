@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import dev.elajeff.requesttracker.Page;
 import dev.elajeff.requesttracker.PageLimit;
 import dev.elajeff.requesttracker.email.EmailOutbox;
 import dev.elajeff.requesttracker.security.Account;
@@ -148,22 +149,22 @@ public class ServiceRequestService {
         return findVisible(account, id);
     }
 
-    public RequestHistoryPage findHistory(UUID id, String cursor, int limit) {
+    public Page<RequestHistoryEntry> findHistory(UUID id, String cursor, int limit) {
         PageLimit.validate(limit);
         Long beforeId = parseCursor(cursor, "history");
         findById(id);
         List<RequestHistoryEntry> rows = repository.findHistory(id, beforeId, limit + 1);
         List<RequestHistoryEntry> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
-        return new RequestHistoryPage(items, rows.size() > limit ? Long.toString(items.getLast().id()) : null);
+        return new Page<>(items, rows.size() > limit ? Long.toString(items.getLast().id()) : null);
     }
 
-    public RequestCommentPage findComments(UUID id, String cursor, int limit) {
+    public Page<RequestComment> findComments(UUID id, String cursor, int limit) {
         PageLimit.validate(limit);
         Long beforeId = parseCursor(cursor, "comment");
         findById(id);
         List<RequestComment> rows = repository.findComments(id, beforeId, limit + 1);
         List<RequestComment> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
-        return new RequestCommentPage(items, rows.size() > limit ? Long.toString(items.getLast().id()) : null);
+        return new Page<>(items, rows.size() > limit ? Long.toString(items.getLast().id()) : null);
     }
 
     @Transactional

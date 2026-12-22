@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import dev.elajeff.requesttracker.Page;
 import dev.elajeff.requesttracker.PageLimit;
 
 @Service
@@ -22,12 +23,12 @@ public class StaffService {
         return repository.create(name.strip());
     }
 
-    public StaffPage findPage(String cursor, int limit, String query) {
+    public Page<SupportStaff> findPage(String cursor, int limit, String query) {
         PageLimit.validate(limit);
         StaffCursor after = cursor == null ? null : StaffCursor.decode(cursor);
         List<SupportStaff> rows = repository.findPage(after, limit + 1, query.strip());
         List<SupportStaff> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
-        return new StaffPage(items, rows.size() > limit ? StaffCursor.after(items.getLast()).encode() : null);
+        return new Page<>(items, rows.size() > limit ? StaffCursor.after(items.getLast()).encode() : null);
     }
 
     @Transactional

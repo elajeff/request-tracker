@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import dev.elajeff.requesttracker.Page;
+
 @RestController
 @RequestMapping("/api/staff")
 public class StaffController {
@@ -25,7 +27,7 @@ public class StaffController {
     }
 
     @GetMapping
-    public StaffPage findPage(@RequestParam(required = false) String cursor,
+    public Page<SupportStaff> findPage(@RequestParam(required = false) String cursor,
             @RequestParam(defaultValue = "25") int limit,
             @RequestParam(defaultValue = "") String q) {
         return service.findPage(cursor, limit, q);
