@@ -63,9 +63,8 @@ public class ServiceRequestService {
         String text = query.strip().replaceFirst("^#([0-9a-fA-F]{8})$", "$1");
         List<ServiceRequest> rows = repository.findPage(text, staffId, unassigned, status, urgentOnly, after,
                 limit + 1, owner);
-        List<ServiceRequest> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
-        String nextCursor = rows.size() > limit ? QueueCursor.after(items.getLast()).encode() : null;
-        return new RequestQueuePage(items, nextCursor, repository.counts(owner));
+        Page<ServiceRequest> page = Page.of(rows, limit, last -> QueueCursor.after(last).encode());
+        return new RequestQueuePage(page.items(), page.nextCursor(), repository.counts(owner));
     }
 
     public ServiceRequest findById(UUID id) {
@@ -160,18 +159,14 @@ public class ServiceRequestService {
         PageLimit.validate(limit);
         Long beforeId = parseCursor(cursor, "history");
         findById(id);
-        List<RequestHistoryEntry> rows = history.findPage(id, beforeId, limit + 1);
-        List<RequestHistoryEntry> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
-        return new Page<>(items, rows.size() > limit ? Long.toString(items.getLast().id()) : null);
+        return Page.of(history.findPage(id, beforeId, limit + 1), limit, last -> Long.toString(last.id()));
     }
 
     public Page<RequestComment> findComments(UUID id, String cursor, int limit) {
         PageLimit.validate(limit);
         Long beforeId = parseCursor(cursor, "comment");
         findById(id);
-        List<RequestComment> rows = repository.findComments(id, beforeId, limit + 1);
-        List<RequestComment> items = List.copyOf(rows.subList(0, Math.min(limit, rows.size())));
-        return new Page<>(items, rows.size() > limit ? Long.toString(items.getLast().id()) : null);
+        return Page.of(repository.findComments(id, beforeId, limit + 1), limit, last -> Long.toString(last.id()));
     }
 
     @Transactional

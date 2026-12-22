@@ -61,11 +61,10 @@ public class AccountAdministration {
         if (cursor != null && !validUsername(cursor)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid account cursor");
         }
-        List<Account> rows = accounts.findPage(cursor, limit + 1, query.strip(),
-                demoPassword.isEmpty() ? null : demoOwner);
-        List<AccountListItem> items = rows.subList(0, Math.min(limit, rows.size())).stream()
+        List<AccountListItem> rows = accounts
+                .findPage(cursor, limit + 1, query.strip(), demoPassword.isEmpty() ? null : demoOwner).stream()
                 .map(account -> new AccountListItem(account, isProtected(account.username()))).toList();
-        return new Page<>(items, rows.size() > limit ? items.getLast().account().username() : null);
+        return Page.of(rows, limit, last -> last.account().username());
     }
 
     @Transactional
