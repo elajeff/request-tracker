@@ -132,7 +132,7 @@ export function Comments({
       {cursor && (
         <button
           className="button button-secondary"
-          disabled={busy}
+          aria-disabled={busy}
           onClick={() => void load(true)}
         >
           Load older comments

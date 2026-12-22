@@ -224,8 +224,8 @@ export function Dashboard({
           {queue.hasMore && (
             <button
               className="button button-secondary"
-              disabled={!queue.canLoadMore}
-              onClick={queue.loadMore}
+              aria-disabled={!queue.canLoadMore}
+              onClick={() => queue.canLoadMore && queue.loadMore()}
             >
               Load more requests
             </button>

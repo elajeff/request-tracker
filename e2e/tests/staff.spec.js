@@ -78,7 +78,20 @@ test('staff empty, load retry, validation and failed save retain usable drafts',
   await page.getByRole('button', { name: 'Create staff', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Save unavailable');
   await expect(input).toHaveValue(name);
+  await expect(page.getByRole('button', { name: 'Create staff', exact: true })).toBeFocused();
   await page.unroute('**/api/staff');
+
+  // The buttons stay focusable while a page loads, so a click then must not save.
+  const { promise: held, resolve: release } = Promise.withResolvers();
+  await page.route('**/api/staff?*', async route => { await held; await route.continue(); });
+  let posts = 0;
+  page.on('request', sent => { if (sent.method() === 'POST') posts++; });
+  await page.getByRole('button', { name: 'Refresh staff' }).click();
+  await page.getByRole('button', { name: 'Create staff', exact: true }).click({ force: true });
+  release();
+  await expect(page.getByText(/^\d+ staff shown/)).toBeVisible();
+  expect(posts).toBe(0);
+  await page.unroute('**/api/staff?*');
   const person = await mutate(page, 'POST', '/api/staff', () => page.getByRole('button', { name: 'Create staff', exact: true }).click());
   await expect(staffRow(page, person)).toBeVisible();
   await expect(input).toHaveValue('');

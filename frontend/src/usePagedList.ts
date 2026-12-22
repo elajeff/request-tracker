@@ -35,7 +35,8 @@ function merge<T>(
 
 /**
  * Loads a searchable, cursor-paged list once the search stops changing,
- * and runs one save at a time. A new search or a save aborts the load in flight.
+ * and runs one save at a time. A new search aborts the load in flight, and
+ * nothing is saved while a page loads.
  */
 export function usePagedList<T>(
   api: Api,
@@ -108,10 +109,8 @@ export function usePagedList<T>(
 
   // Runs one change at a time and reports whether it worked.
   async function run(action: () => Promise<void>, success: string) {
-    if (busy.current) return false;
+    if (busy.current || loading) return false;
     busy.current = true;
-    inFlight.current?.abort();
-    setLoading(false);
     setSaving(true);
     setError("");
     setNotice("");

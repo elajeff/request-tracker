@@ -24,12 +24,21 @@ test('support creates an account and changes its status, role and password', asy
 
   await mutate(page, 'PATCH', `/api/accounts/${username}/enabled`, () => row.getByRole('button', { name: 'Disable' }).click());
   await expect(row).toContainText('Requester · Disabled');
+  await expect(row.getByRole('button', { name: 'Enable' })).toBeFocused();
   await mutate(page, 'PATCH', `/api/accounts/${username}/enabled`, () => row.getByRole('button', { name: 'Enable' }).click());
   await expect(row).toContainText('Requester · Active');
 
   await row.getByRole('combobox', { name: `Role for ${username}` }).selectOption('SUPPORT');
   await mutate(page, 'PATCH', `/api/accounts/${username}/role`, () => row.getByRole('button', { name: 'Save role' }).click());
   await expect(row).toContainText('Support · Active');
+  await expect(row.getByRole('button', { name: 'Save role' })).toBeFocused();
+
+  const role = row.getByRole('combobox', { name: `Role for ${username}` });
+  await page.route(`**/api/accounts/${username}/role`, route => route.fulfill({ status: 503, json: { detail: 'Role save failed' } }));
+  await role.selectOption('REQUESTER');
+  await row.getByRole('button', { name: 'Save role' }).click();
+  await expect(page.getByRole('alert')).toContainText('Role save failed');
+  await expect(role).toHaveValue('SUPPORT');
 
   const email = row.getByRole('textbox', { name: `Email for ${username}` });
   await email.fill(`${username}@example.com`);
@@ -37,6 +46,15 @@ test('support creates an account and changes its status, role and password', asy
   await expect(page.getByText('Email saved.', { exact: true })).toBeVisible();
   await expect(email).toBeFocused();
   await expect(row.getByRole('button', { name: 'Save email' })).toBeDisabled();
+
+  const changed = await page.request.put(`/api/accounts/${username}/email`,
+    { headers: await csrfHeaders(page.request), data: { email: `moved-${username}@example.com` } });
+  expect(changed.ok(), await changed.text()).toBeTruthy();
+  await page.getByRole('searchbox', { name: 'Search accounts' }).fill(username);
+  await expect(page.getByText(/^1 accounts shown/)).toBeVisible();
+  await page.getByRole('button', { name: 'Refresh accounts' }).click();
+  await expect(email).toHaveValue(`moved-${username}@example.com`);
+  await expect(page.getByRole('button', { name: 'Refresh accounts' })).toBeFocused();
 
   const newPassword = `second-${randomUUID()}`;
   await row.getByLabel(`New password for ${username}`).fill(newPassword);

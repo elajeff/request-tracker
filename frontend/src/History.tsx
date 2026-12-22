@@ -78,7 +78,7 @@ export function History({
       <summary>Change history</summary>
       <button
         className="button button-secondary"
-        disabled={busy}
+        aria-disabled={busy}
         onClick={() => void load()}
       >
         Refresh history
@@ -110,7 +110,7 @@ export function History({
       {cursor && (
         <button
           className="button button-secondary"
-          disabled={busy}
+          aria-disabled={busy}
           onClick={() => void load(true)}
         >
           Load older changes
