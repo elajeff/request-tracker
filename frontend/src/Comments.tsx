@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import type { Api, Page, RequestComment, ServiceRequest } from "./types";
-import { errorMessage, uniqueById } from "./helpers";
+import type { Api, RequestComment, ServiceRequest } from "./types";
+import { errorMessage } from "./helpers";
 import { useDraft } from "./useDraft";
+import { useRequestEntries } from "./useRequestEntries";
 
 export function Comments({
   request,
@@ -12,49 +13,20 @@ export function Comments({
   api: Api;
   onPosted: (comment: RequestComment) => void;
 }) {
-  const [comments, setComments] = useState<RequestComment[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const comments = useRequestEntries<RequestComment>(
+    api,
+    request.id,
+    "comments",
+  );
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const [text, setText, discardText] = useDraft(`comment:${request.id}`, "");
-  const lock = useRef(false);
   const posting = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
-  async function load(append = false) {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    setError("");
-    const existingIds = new Set(comments.map((comment) => comment.id));
-    try {
-      const params = new URLSearchParams({ limit: "25" });
-      if (append && cursor) params.set("cursor", cursor);
-      const page = await api<Page<RequestComment>>(
-        `/api/requests/${request.id}/comments?${params}`,
-      );
-      setComments((previous) => {
-        // Refresh replaces older pages but keeps posts saved during this fetch.
-        const kept = append
-          ? previous
-          : previous.filter((comment) => !existingIds.has(comment.id));
-        return uniqueById([...kept, ...page.items]).sort((a, b) => b.id - a.id);
-      });
-      setCursor(page.nextCursor);
-      setLoaded(true);
-    } catch (failure) {
-      setError(`Could not load comments: ${errorMessage(failure)}`);
-    } finally {
-      lock.current = false;
-      setBusy(false);
-    }
-  }
   return (
     <details
       className="request-comments"
       onToggle={(event) => {
-        if (event.currentTarget.open && !loaded) void load();
+        if (event.currentTarget.open && !comments.loaded) void comments.load();
       }}
     >
       <summary>Comments</summary>
@@ -64,20 +36,20 @@ export function Comments({
           if (posting.current) return;
           posting.current = true;
           setSaving(true);
-          setError("");
+          comments.setError("");
           try {
             const created = await api<RequestComment>(
               `/api/requests/${request.id}/comments`,
               { method: "POST", body: JSON.stringify({ body: text }) },
             );
-            setComments((previous) =>
-              uniqueById([created, ...previous]).sort((a, b) => b.id - a.id),
-            );
+            comments.add(created);
             discardText();
             textarea.current?.focus();
             onPosted(created);
           } catch (failure) {
-            setError(`Could not add comment: ${errorMessage(failure)}`);
+            comments.setError(
+              `Could not add comment: ${errorMessage(failure)}`,
+            );
           } finally {
             posting.current = false;
             setSaving(false);
@@ -107,20 +79,23 @@ export function Comments({
           <button
             type="button"
             className="button button-secondary"
-            aria-disabled={busy}
-            onClick={() => void load()}
+            aria-disabled={comments.busy}
+            onClick={() => void comments.load()}
           >
             Refresh comments
           </button>
         </div>
       </form>
       <p role="status">
-        {busy
+        {comments.busy
           ? "Loading comments…"
-          : error || (loaded && !comments.length ? "No comments yet." : "")}
+          : comments.error ||
+            (comments.loaded && !comments.entries.length
+              ? "No comments yet."
+              : "")}
       </p>
       <ol className="comment-list" aria-label={`Comments on ${request.title}`}>
-        {comments.map((comment) => (
+        {comments.entries.map((comment) => (
           <li className="comment-entry" key={comment.id}>
             <strong>
               {new Date(comment.createdAt).toLocaleString()} ·{" "}
@@ -130,11 +105,11 @@ export function Comments({
           </li>
         ))}
       </ol>
-      {cursor && (
+      {comments.hasMore && (
         <button
           className="button button-secondary"
-          aria-disabled={busy}
-          onClick={() => void load(true)}
+          aria-disabled={comments.busy}
+          onClick={() => void comments.load(true)}
         >
           Load older comments
         </button>

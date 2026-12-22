@@ -1,6 +1,7 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { Api, Page, RequestHistoryEntry, ServiceRequest } from "./types";
-import { errorMessage, label, uniqueById } from "./helpers";
+import { useEffect, useEffectEvent, useRef } from "react";
+import type { Api, RequestHistoryEntry, ServiceRequest } from "./types";
+import { label } from "./helpers";
+import { useRequestEntries } from "./useRequestEntries";
 
 // Staff are stored as "name [ID]". The ID is left off the screen, except for a
 // short code when a change is between two people with the same name.
@@ -36,18 +37,14 @@ export function History({
   request: ServiceRequest;
   api: Api;
 }) {
-  const [entries, setEntries] = useState<RequestHistoryEntry[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const lock = useRef(false);
-  const reloadAfterLoad = useRef(false);
+  const history = useRequestEntries<RequestHistoryEntry>(
+    api,
+    request.id,
+    "history",
+  );
   const details = useRef<HTMLDetailsElement>(null);
   const reload = useEffectEvent(() => {
-    if (!details.current?.open) return;
-    if (lock.current) reloadAfterLoad.current = true;
-    else if (loaded) void load();
+    if (details.current?.open) history.reload();
   });
   // These are the fields that write history entries. The escalation job sets urgent.
   useEffect(() => {
@@ -62,46 +59,19 @@ export function History({
     request.assigneeActive,
     request.urgent,
   ]);
-  async function load(append = false) {
-    if (lock.current) return;
-    lock.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const params = new URLSearchParams({ limit: "25" });
-      if (append && cursor) params.set("cursor", cursor);
-      const page = await api<Page<RequestHistoryEntry>>(
-        `/api/requests/${request.id}/history?${params}`,
-      );
-      setEntries((previous) =>
-        uniqueById([...(append ? previous : []), ...page.items]),
-      );
-      setCursor(page.nextCursor);
-      setLoaded(true);
-    } catch (failure) {
-      setError(`Could not load history: ${errorMessage(failure)}`);
-    } finally {
-      lock.current = false;
-      setBusy(false);
-      if (reloadAfterLoad.current) {
-        reloadAfterLoad.current = false;
-        void load();
-      }
-    }
-  }
   return (
     <details
       className="request-history"
       ref={details}
       onToggle={(event) => {
-        if (event.currentTarget.open && !loaded) void load();
+        if (event.currentTarget.open && !history.loaded) void history.load();
       }}
     >
       <summary>Change history</summary>
       <button
         className="button button-secondary"
-        aria-disabled={busy}
-        onClick={() => void load()}
+        aria-disabled={history.busy}
+        onClick={() => void history.load()}
       >
         Refresh history
       </button>
@@ -109,7 +79,7 @@ export function History({
         className="history-list"
         aria-label={`Change history for ${request.title}`}
       >
-        {entries.map((entry) => (
+        {history.entries.map((entry) => (
           <li className="history-entry" key={entry.id}>
             <strong>
               {new Date(entry.changedAt).toLocaleString()} ·{" "}
@@ -121,15 +91,18 @@ export function History({
         ))}
       </ol>
       <p role="status">
-        {busy
+        {history.busy
           ? "Loading history…"
-          : error || (loaded && !entries.length ? "No recorded changes." : "")}
+          : history.error ||
+            (history.loaded && !history.entries.length
+              ? "No recorded changes."
+              : "")}
       </p>
-      {cursor && (
+      {history.hasMore && (
         <button
           className="button button-secondary"
-          aria-disabled={busy}
-          onClick={() => void load(true)}
+          aria-disabled={history.busy}
+          onClick={() => void history.load(true)}
         >
           Load older changes
         </button>
