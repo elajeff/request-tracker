@@ -100,7 +100,10 @@ export function CreateRequest({
           {notice}
         </p>
       )}
-      <button className="button button-primary button-full" disabled={busy}>
+      <button
+        className="button button-primary button-full"
+        aria-disabled={busy}
+      >
         {busy ? "Creating…" : "Create request"}
       </button>
     </form>

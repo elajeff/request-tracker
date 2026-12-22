@@ -85,11 +85,11 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
             value={name}
             maxLength={120}
             required
-            disabled={disabled}
+            readOnly={disabled}
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <button className="button button-secondary" disabled={disabled}>
+        <button className="button button-secondary" aria-disabled={disabled}>
           Create staff
         </button>
       </form>
@@ -127,15 +127,15 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
       <div aria-label="Staff records" aria-busy={disabled}>
         {people.map((person) => (
           <StaffRow
-            key={`${person.id}-${person.name}`}
+            key={person.id}
             person={person}
             disabled={disabled}
-            rename={(value) => {
-              if (valid(value))
-                void save(`/api/staff/${person.id}`, "PUT", {
-                  name: value.trim(),
-                });
-            }}
+            rename={async (value) =>
+              valid(value) &&
+              (await save(`/api/staff/${person.id}`, "PUT", {
+                name: value.trim(),
+              }))
+            }
             toggle={() =>
               void save(`/api/staff/${person.id}/active`, "PATCH", {
                 active: !person.active,
@@ -147,8 +147,8 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
       {cursor && (
         <button
           className="button button-secondary"
-          disabled={disabled}
-          onClick={() => void load(cursor)}
+          aria-disabled={disabled}
+          onClick={() => !disabled && void load(cursor)}
         >
           Load more staff
         </button>
@@ -156,16 +156,16 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
       {retryFrom !== undefined && (
         <button
           className="button button-secondary"
-          disabled={disabled}
-          onClick={() => void load(retryFrom)}
+          aria-disabled={disabled}
+          onClick={() => !disabled && void load(retryFrom)}
         >
           Retry loading staff
         </button>
       )}
       <button
         className="button button-secondary"
-        disabled={disabled}
-        onClick={() => void load(null)}
+        aria-disabled={disabled}
+        onClick={() => !disabled && void load(null)}
       >
         Refresh staff
       </button>
@@ -181,18 +181,20 @@ function StaffRow({
 }: {
   person: SupportStaff;
   disabled: boolean;
-  rename: (name: string) => void;
+  rename: (name: string) => Promise<boolean>;
   toggle: () => void;
 }) {
-  const [name, setName] = useState(person.name);
+  // Null until edited, so the box follows the saved name.
+  const [draft, setDraft] = useState<string | null>(null);
+  const name = draft ?? person.name;
   return (
     <form
       className="staff-record"
       aria-label={`Staff ${person.name}`}
       noValidate
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
-        rename(name);
+        if (await rename(name)) setDraft(null);
       }}
     >
       <small>{person.active ? "Active" : "Inactive"}</small>
@@ -201,16 +203,16 @@ function StaffRow({
         value={name}
         required
         maxLength={120}
-        disabled={disabled}
-        onChange={(event) => setName(event.target.value)}
+        readOnly={disabled}
+        onChange={(event) => setDraft(event.target.value)}
       />
-      <button className="button button-secondary" disabled={disabled}>
+      <button className="button button-secondary" aria-disabled={disabled}>
         Save name
       </button>
       <button
         className="button button-secondary"
         type="button"
-        disabled={disabled}
+        aria-disabled={disabled}
         onClick={toggle}
       >
         {person.active ? "Deactivate" : "Reactivate"}
