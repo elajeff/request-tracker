@@ -17,7 +17,7 @@ test("a request created under a status filter it can't match stays out of the li
   await filtered;
   await expect(page.getByText('0 matching requests loaded')).toBeVisible();
   await createRequest(page, token);
-  await expect(page.locator('#notice')).toContainText('Request created');
+  await expect(page.locator('#create-notice')).toContainText('Request created');
   await expect(page.getByText('0 matching requests loaded')).toBeVisible();
   await expect(page.getByRole('article', { name: token })).toHaveCount(0);
 });
@@ -42,7 +42,7 @@ test('a save while more requests load keeps the pages already loaded', async ({ 
     await expand(page.getByRole('article', { name: title, exact: true }));
     await page.getByRole('combobox', { name: `Status for ${title}` }).selectOption('IN_PROGRESS');
     await page.getByRole('button', { name: `Save status for ${title}` }).click();
-    await expect(page.locator('#notice')).toContainText('Status updated');
+    await expect(page.getByRole('article', { name: title, exact: true }).locator(':scope > .notice')).toContainText('Status updated');
     release();
     await expect(titles(page)).toHaveCount(28);
     await expect(page.getByRole('combobox', { name: `Status for ${title}` })).toHaveValue('IN_PROGRESS');

@@ -58,7 +58,6 @@ export function Dashboard({
   const filtered = Boolean(
     query || staffFilter || statusFilter || urgencyFilter,
   );
-  const message = queue.error || notice;
   return (
     <main className="page">
       <header className="page-heading">
@@ -188,11 +187,18 @@ export function Dashboard({
               </label>
             )}
           </div>
-          {message && (
-            <div id="notice" className="notice" role="status">
-              {message}
-            </div>
-          )}
+          <div className="queue-messages">
+            {queue.error && (
+              <div className="notice" role="status">
+                {queue.error}
+              </div>
+            )}
+            {notice && (
+              <div className="notice" role="status">
+                {notice}
+              </div>
+            )}
+          </div>
           {queue.error && (
             <button className="button button-secondary" onClick={queue.refresh}>
               Retry loading requests
@@ -212,7 +218,6 @@ export function Dashboard({
                 support={support}
                 staff={knownStaff}
                 onUpdated={queue.edited}
-                notify={setNotice}
               />
             ))}
           </div>
@@ -250,7 +255,6 @@ export function Dashboard({
           <CreateRequest
             api={api}
             support={support}
-            notify={setNotice}
             onCreated={queue.created}
           />
           {support && (

@@ -73,6 +73,7 @@ export function usePagedList<T>(
       inFlight.current = controller;
       setLoading(true);
       setError("");
+      setNotice("");
       setRetryFrom(undefined);
       try {
         const params = new URLSearchParams({ limit: "25", q: search });
