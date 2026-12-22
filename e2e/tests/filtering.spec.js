@@ -70,7 +70,7 @@ test('a save while more requests load keeps the pages already loaded', async ({ 
     await expand(page.getByRole('article', { name: title, exact: true }));
     await page.getByRole('combobox', { name: `Status for ${title}` }).selectOption('IN_PROGRESS');
     await page.getByRole('button', { name: `Save status for ${title}` }).click();
-    await expect(page.locator('#notice')).toContainText('Status updated');
+    await expect(page.getByRole('article', { name: title, exact: true }).locator(':scope > .notice')).toContainText('Status updated');
     release();
     await expect(titles(page)).toHaveCount(28);
     await expect(page.getByRole('combobox', { name: `Status for ${title}` })).toHaveValue('IN_PROGRESS');

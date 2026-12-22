@@ -16,14 +16,12 @@ export function RequestCard({
   support,
   staff,
   onUpdated,
-  notify,
 }: {
   request: ServiceRequest;
   api: Api;
   support: boolean;
   staff: SupportStaff[];
   onUpdated: (request: ServiceRequest, fields: Partial<ServiceRequest>) => void;
-  notify: (message: string) => void;
 }) {
   const [draft, setDraft] = useState<{
     title: string;
@@ -34,6 +32,7 @@ export function RequestCard({
   const [statusChoice, setStatusChoice] = useState<string | null>(null);
   const [priorityChoice, setPriorityChoice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
   const lock = useRef(false);
   const focusBack = useRef<
     "status" | "details" | "priority" | "assignment" | null
@@ -113,6 +112,7 @@ export function RequestCard({
     lock.current = true;
     focusBack.current = focus;
     setBusy(true);
+    setNotice("");
     try {
       const updated = await api<ServiceRequest>(
         `/api/requests/${request.id}${path}`,
@@ -120,9 +120,9 @@ export function RequestCard({
       );
       onUpdated(request, fields(updated));
       reset();
-      notify(message);
+      setNotice(message);
     } catch (error) {
-      notify(`Could not update request: ${errorMessage(error)}`);
+      setNotice(`Could not update request: ${errorMessage(error)}`);
     } finally {
       lock.current = false;
       setBusy(false);
@@ -168,6 +168,11 @@ export function RequestCard({
       data-request-id={request.id}
       aria-labelledby={`request-title-${request.id}`}
     >
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
       <details>
         <summary className="request-summary">
           <div className="request-heading-row">
@@ -243,7 +248,7 @@ export function RequestCard({
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!draft.title.trim() || !draft.description.trim()) {
-                  notify("Enter both a title and a description.");
+                  setNotice("Enter both a title and a description.");
                   return;
                 }
                 void save({

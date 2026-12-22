@@ -194,7 +194,7 @@ export function Dashboard({
               </div>
             )}
             {notice && (
-              <div id="notice" className="notice" role="status">
+              <div className="notice" role="status">
                 {notice}
               </div>
             )}
@@ -218,7 +218,6 @@ export function Dashboard({
                 support={support}
                 staff={knownStaff}
                 onUpdated={queue.edited}
-                notify={setNotice}
               />
             ))}
           </div>

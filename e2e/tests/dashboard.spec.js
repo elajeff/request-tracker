@@ -125,7 +125,7 @@ test('a status save that a refresh loaded first is counted once', async ({ page,
   const { counts } = await (await refreshed).json();
   await expect(card.locator('.pill.status-in-progress')).toBeVisible();
   release();
-  await expect(page.locator('#notice')).toContainText('Status updated.');
+  await expect(card.locator(':scope > .notice')).toContainText('Status updated.');
   await expect(page.locator('.stat-new .stat-number')).toHaveText(String(counts.newCount));
   await expect(page.locator('.stat-progress .stat-number')).toHaveText(String(counts.inProgressCount));
 });
@@ -167,13 +167,13 @@ test('request validation, forbidden and not-found errors retain drafts for manua
   const title = card.getByRole('textbox', { name: 'Title', exact: true });
   await title.fill('   ');
   await card.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.locator('#notice')).toContainText('Enter both');
+  await expect(card.locator(':scope > .notice')).toContainText('Enter both');
   await title.fill('dashboard-errors saved');
   for (const status of [403, 404]) {
     await page.route(`**/api/requests/${row.id}`, route =>
       route.fulfill({ status, json: { detail: status === 403 ? 'Access denied' : 'Request not found' } }));
     await card.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.locator('#notice')).toContainText(status === 403 ? 'Access denied' : 'Request not found');
+    await expect(card.locator(':scope > .notice')).toContainText(status === 403 ? 'Access denied' : 'Request not found');
     await expect(title).toHaveValue('dashboard-errors saved');
     await expect(card.getByRole('button', { name: 'Save changes' })).toBeFocused();
     await page.unroute(`**/api/requests/${row.id}`);
@@ -254,7 +254,7 @@ test('dashboard desktop and narrow layouts retain labels and keyboard focus', as
   await priority.selectOption('HIGH');
   await savePriority.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#notice')).toContainText('Priority save failed');
+  await expect(card.locator(':scope > .notice')).toContainText('Priority save failed');
   await expect(savePriority).toBeFocused();
   const assignee = card.getByRole('combobox', { name: `Assigned staff for ${row.title}` });
   const saveAssignment = card.getByRole('button', { name: 'Save assignment' });
@@ -269,7 +269,7 @@ test('dashboard desktop and narrow layouts retain labels and keyboard focus', as
   await assignee.selectOption('');
   await saveAssignment.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#notice')).toContainText('Assignment save failed');
+  await expect(card.locator(':scope > .notice')).toContainText('Assignment save failed');
   await expect(saveAssignment).toBeFocused();
   for (const [width, height, name] of [[1440, 1000, 'desktop'], [390, 844, 'narrow']]) {
     await page.setViewportSize({ width, height });
@@ -495,20 +495,21 @@ test('a new request is not placed above urgent ones still to load, and a new fil
   await expect(more).toBeDisabled();
 });
 
-test('a save far down the queue shows its message on screen, even after a failed refresh', async ({ page, request }) => {
-  const row = await seed(request, 'dashboard-far oldest');
-  for (let i = 0; i < 12; i++) await seed(request, `dashboard-far newer ${i}`);
+test('a save on a tall card keeps its message in view, even after a failed refresh', async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await loginApi(request);
+  // Long enough that the top of the card is off screen when Save priority is pressed.
+  const row = await api(request, 'POST', '/api/requests',
+    { title: 'dashboard-tall card', description: 'Paper is stuck. '.repeat(120) });
   await loginUi(page);
-  await page.getByRole('searchbox', { name: 'Search requests' }).fill('dashboard-far');
-  await expect(page.getByText('13 matching requests loaded')).toBeVisible();
+  const card = page.getByRole('article', { name: row.title, exact: true });
+  await expand(card);
   await page.route('**/api/requests?*', route => route.fulfill({ status: 503, json: { detail: 'Queue unavailable' } }));
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByText('Could not load requests: Queue unavailable')).toBeVisible();
 
-  const card = page.getByRole('article', { name: row.title, exact: true });
-  await expand(card);
   await card.getByRole('combobox', { name: `Priority for ${row.title}` }).selectOption('HIGH');
   await card.getByRole('button', { name: `Save priority for ${row.title}` }).click();
-  await expect(page.locator('#notice')).toContainText('Priority updated.');
-  await expect(page.locator('#notice')).toBeInViewport();
+  await expect(card.locator(':scope > .notice')).toContainText('Priority updated.');
+  await expect(card.locator(':scope > .notice')).toBeInViewport();
 });

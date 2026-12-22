@@ -363,11 +363,16 @@ h1 {
 
 /* A save far down a long list has to show its message where it can be seen. */
 .queue-messages,
+.request-card > .notice,
 .staff-directory > .notice,
 .account-directory > .notice {
   position: sticky;
   top: 8px;
   z-index: 1;
+}
+
+.request-card > .notice {
+  margin: 10px 10px 0;
 }
 
 .create-panel .notice {
