@@ -345,7 +345,7 @@ function AccountRow({
           <button
             className="button button-secondary"
             type="button"
-            disabled={disabled}
+            aria-disabled={disabled}
             onClick={toggle}
           >
             {account.enabled ? "Disable" : "Enable"}
@@ -387,11 +387,11 @@ function AccountRow({
               aria-label={`New password for ${account.username}`}
               value={password}
               autoComplete="new-password"
-              disabled={disabled}
+              readOnly={disabled}
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
-          <button className="button button-secondary" disabled={disabled}>
+          <button className="button button-secondary" aria-disabled={disabled}>
             Reset password
           </button>
         </>
