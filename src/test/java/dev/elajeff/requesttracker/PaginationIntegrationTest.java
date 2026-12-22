@@ -59,11 +59,13 @@ class PaginationIntegrationTest extends SupportApiTest {
         assertEquals(25, initial.get("items").size());
         assertFalse(ids(initial).contains(target));
         for (String query : List.of(token + " older", "50%_\\ " + token, "aLeX sUpPoRt " + token, target.toUpperCase(),
-                token + " older Literal 50")) {
+                token + " older Literal 50", "#" + target.substring(0, 8).toUpperCase())) {
             assertEquals(List.of(target), ids(read(support, "/api/requests?q=" + encode("  " + query + "  "))));
         }
         assertEquals(0, read(support, "/api/requests?q=" + encode("50%" + token)).get("items").size());
         assertEquals(0, read(support, "/api/requests?q=" + encode("50__\\ " + token)).get("items").size());
+        // "#" is only dropped in front of a shown ID, so other searches keep it.
+        assertEquals(0, read(support, "/api/requests?q=" + encode("#" + token)).get("items").size());
         JsonNode empty = read(support, "/api/requests?q=" + UUID.randomUUID());
         assertEquals(0, empty.get("items").size());
         assertTrue(empty.get("nextCursor").isNull());
