@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { api, expand, loginApi, loginUi, mutate } from './auth.js';
+import { api, expand, loginApi, loginUi, mutate, requestCard } from './auth.js';
 
 const staffRow = (page, person) => page.getByRole('form', { name: `Staff ${person.name}`, exact: true });
 async function open(page) {
@@ -15,7 +15,7 @@ test('staff lifecycle keeps assignments, history and reloads consistent', async 
   const waiting = await api(request, 'POST', '/api/requests', { title: `${prefix} waiting`, description: 'Pending assignment' });
   await loginUi(page);
   await page.getByRole('searchbox', { name: 'Search requests' }).fill(prefix);
-  const card = page.getByRole('article', { name: prefix, exact: true });
+  const card = requestCard(page, prefix);
   await expand(card);
   await open(page);
   await page.getByRole('textbox', { name: 'Staff name', exact: true }).fill(prefix);
@@ -30,7 +30,7 @@ test('staff lifecycle keeps assignments, history and reloads consistent', async 
   person.name = renamed;
   row = staffRow(page, person);
   await expect(card).toContainText(`Assigned staff: ${renamed}`);
-  const waitingCard = page.getByRole('article', { name: waiting.title, exact: true });
+  const waitingCard = requestCard(page, waiting.title);
   await expand(waitingCard);
   const pending = waitingCard.getByRole('combobox', { name: `Assigned staff for ${waiting.title}` });
   await pending.selectOption(person.id);

@@ -9,18 +9,11 @@ import java.util.TreeMap;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "server.servlet.session.cookie.secure=false")
 class FilteringIntegrationTest extends SupportApiTest {
-    @Autowired JdbcTemplate jdbc;
-
     @Test
     void statusFiltersBeforePaginationAndKeepsBoundariesAcrossArrivals() throws Exception {
         String token = UUID.randomUUID().toString();
@@ -38,7 +31,7 @@ class FilteringIntegrationTest extends SupportApiTest {
         assertEquals(32, all.stream().distinct().count());
         assertTrue(last.get("nextCursor").isNull());
         for (JsonNode item : first.get("items")) assertEquals("IN_PROGRESS", item.get("status").asString());
-        assertEquals(33, collect(support, path).size());
+        assertEquals(33, allIds(support, path).size());
     }
 
     @Test
@@ -97,7 +90,7 @@ class FilteringIntegrationTest extends SupportApiTest {
             cursor = next.get("nextCursor").isNull() ? null : next.get("nextCursor").asString();
         }
         assertEquals(expected, all);
-        assertEquals(33, collect(support, "/api/staff?q="
+        assertEquals(33, allIds(support, "/api/staff?q="
                 + URLEncoder.encode(token.substring("Search".length()), StandardCharsets.UTF_8) + "&limit=10").size());
         JsonNode matches = read(support, path.replace("limit=10", "limit=100"));
         assertTrue(matches.get("items").valueStream().anyMatch(item -> !item.get("active").asBoolean()));
@@ -115,15 +108,5 @@ class FilteringIntegrationTest extends SupportApiTest {
                 + "VALUES (?,?,'Details',?,?,?,timestamptz '2026-01-01' + ? * interval '1 second')",
                 id, title, status, staff, owner, offset);
         return id.toString();
-    }
-    private List<String> collect(ApiSession client, String path) throws Exception {
-        List<String> result = new ArrayList<>();
-        String cursor = null;
-        do {
-            JsonNode next = read(client, path + (cursor == null ? "" : "&cursor=" + cursor));
-            result.addAll(ids(next));
-            cursor = next.get("nextCursor").isNull() ? null : next.get("nextCursor").asString();
-        } while (cursor != null);
-        return result;
     }
 }

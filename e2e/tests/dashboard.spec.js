@@ -1,15 +1,23 @@
 import { test, expect } from '@playwright/test';
-import { api, createRequest, expand, loginApi, loginUi, csrfHeaders } from './auth.js';
+import {
+  api, createRequest, expand, holdResponse, loginApi, loginUi, logoutApi, requestCard, requestTitles,
+} from './auth.js';
 
 async function seed(request, title) {
   await loginApi(request);
   return api(request, 'POST', '/api/requests', { title, description: 'Dashboard migration' });
 }
 
+async function refreshCounts(page) {
+  const refreshed = page.waitForResponse(r => new URL(r.url()).pathname === '/api/requests' && r.request().method() === 'GET');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  return (await (await refreshed).json()).counts;
+}
+
 test('queue loading, failed refresh and delayed search preserve newer state and edit drafts', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-race original');
   await loginUi(page);
-  const card = page.getByRole('article', { name: row.title, exact: true });
+  const card = requestCard(page, row.title);
   await expand(card);
   await card.getByRole('button', { name: `Edit details for ${row.title}` }).click();
   await card.getByRole('textbox', { name: 'Title', exact: true }).fill('Unsaved title');
@@ -22,31 +30,22 @@ test('queue loading, failed refresh and delayed search preserve newer state and 
   await page.getByRole('button', { name: 'Retry loading requests' }).click();
   await expect(page.getByRole('button', { name: 'Retry loading requests' })).toHaveCount(0);
   await expect(card.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Unsaved title');
-  const { promise: held, resolve: release } = Promise.withResolvers();
-  const { promise: finished, resolve: finish } = Promise.withResolvers();
-  await page.route('**/api/requests?*', async route => {
-    if (new URL(route.request().url()).searchParams.get('q') === 'dashboard-race') {
-      const response = await route.fetch();
-      await held;
-      await route.fulfill({ response }).catch(() => {});
-      finish();
-    } else await route.continue();
-  });
-  const dispatched = page.waitForRequest(r => new URL(r.url()).searchParams.get('q') === 'dashboard-race');
+  const oldSearch = await holdResponse(page, '**/api/requests?*',
+    { matches: sent => new URL(sent.url()).searchParams.get('q') === 'dashboard-race' });
   await page.getByRole('searchbox', { name: 'Search requests' }).fill('dashboard-race');
-  await dispatched;
+  await oldSearch.answered;
   await expect(page.getByText('Loading requests…', { exact: true })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search requests' }).fill('dashboard-no-match');
   await expect(page.getByText('No matching requests', { exact: true })).toBeVisible();
-  release();
-  await finished;
+  oldSearch.release();
+  await oldSearch.delivered;
   await expect(card).toHaveCount(0);
 });
 
 test('a request opens from the keyboard and keeps an unsaved edit while closed', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-expand');
   await loginUi(page);
-  const card = page.getByRole('article', { name: row.title, exact: true });
+  const card = requestCard(page, row.title);
   const edit = card.getByRole('button', { name: `Edit details for ${row.title}` });
   const title = card.getByRole('textbox', { name: 'Title', exact: true });
   const summary = card.locator('.request-summary');
@@ -64,7 +63,7 @@ test('a request opens from the keyboard and keeps an unsaved edit while closed',
 test('an unsent comment and edit are still there after a search hides the request', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-unsent');
   await loginUi(page);
-  const card = page.getByRole('article', { name: row.title, exact: true });
+  const card = requestCard(page, row.title);
   const search = page.getByRole('searchbox', { name: 'Search requests' });
   const edit = card.getByRole('button', { name: `Edit details for ${row.title}` });
   const description = card.getByRole('textbox', { name: 'Description', exact: true });
@@ -92,22 +91,15 @@ test('an unsent comment and edit are still there after a search hides the reques
 test('a save during the first history load shows up without refreshing the history', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-history-race');
   await loginUi(page);
-  const card = page.getByRole('article', { name: row.title, exact: true });
-  const { promise: held, resolve: release } = Promise.withResolvers();
-  const { promise: captured, resolve: capture } = Promise.withResolvers();
-  await page.route(`**/api/requests/${row.id}/history?*`, async route => {
-    const response = await route.fetch();
-    capture();
-    await held;
-    await route.fulfill({ response }).catch(() => {});
-  }, { times: 1 });
+  const card = requestCard(page, row.title);
+  const firstLoad = await holdResponse(page, `**/api/requests/${row.id}/history?*`, { times: 1 });
   await expand(card);
   await card.getByText('Change history', { exact: true }).click();
-  await captured;
+  await firstLoad.answered;
   await card.getByRole('combobox', { name: `Priority for ${row.title}` }).selectOption('HIGH');
   await card.getByRole('button', { name: `Save priority for ${row.title}` }).click();
   await expect(card.locator('.pill.priority-high')).toBeVisible();
-  release();
+  firstLoad.release();
   const history = card.getByRole('list', { name: `Change history for ${row.title}` });
   await expect(history.getByRole('listitem').first()).toHaveText(/priority.*Medium → High/s);
 });
@@ -115,7 +107,7 @@ test('a save during the first history load shows up without refreshing the histo
 test('an open history shows the entry the escalation job wrote when a refresh finds the request urgent', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-history-urgent');
   await loginUi(page);
-  const card = page.getByRole('article', { name: row.title, exact: true });
+  const card = requestCard(page, row.title);
   const history = card.getByRole('list', { name: `Change history for ${row.title}` });
   await expand(card);
   await card.getByText('Change history', { exact: true }).click();
@@ -135,24 +127,15 @@ test('an open history shows the entry the escalation job wrote when a refresh fi
 test('a status save that a refresh loaded first is counted once', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-status-refresh');
   await loginUi(page);
-  const card = page.getByRole('article', { name: row.title, exact: true });
+  const card = requestCard(page, row.title);
   await expand(card);
   await card.getByRole('combobox', { name: `Status for ${row.title}` }).selectOption('IN_PROGRESS');
-  const { promise: held, resolve: release } = Promise.withResolvers();
-  const { promise: captured, resolve: capture } = Promise.withResolvers();
-  await page.route(`**/api/requests/${row.id}/status`, async route => {
-    const response = await route.fetch();
-    capture();
-    await held;
-    await route.fulfill({ response }).catch(() => {});
-  }, { times: 1 });
+  const save = await holdResponse(page, `**/api/requests/${row.id}/status`);
   await card.getByRole('button', { name: `Save status for ${row.title}` }).click();
-  await captured;
-  const refreshed = page.waitForResponse(r => new URL(r.url()).pathname === '/api/requests' && r.request().method() === 'GET');
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-  const { counts } = await (await refreshed).json();
+  await save.answered;
+  const counts = await refreshCounts(page);
   await expect(card.locator('.pill.status-in-progress')).toBeVisible();
-  release();
+  save.release();
   await expect(card.locator(':scope > .notice')).toContainText('Status updated.');
   await expect(page.locator('.stat-new .stat-number')).toHaveText(String(counts.newCount));
   await expect(page.locator('.stat-progress .stat-number')).toHaveText(String(counts.inProgressCount));
@@ -164,23 +147,13 @@ test('a created request that a refresh loaded first appears once', async ({ page
   const form = page.getByRole('complementary', { name: 'Create request' });
   await form.getByRole('textbox', { name: /^Title/ }).fill('dashboard-create-refresh');
   await form.getByRole('textbox', { name: /^Description/ }).fill('Created during a refresh');
-  const { promise: held, resolve: release } = Promise.withResolvers();
-  const { promise: captured, resolve: capture } = Promise.withResolvers();
-  await page.route('**/api/requests', async route => {
-    if (route.request().method() !== 'POST') return route.continue();
-    const response = await route.fetch();
-    capture();
-    await held;
-    await route.fulfill({ response }).catch(() => {});
-  });
+  const save = await holdResponse(page, '**/api/requests', { matches: sent => sent.method() === 'POST' });
   await form.getByRole('button', { name: 'Create request', exact: true }).click();
-  await captured;
-  const refreshed = page.waitForResponse(r => new URL(r.url()).pathname === '/api/requests' && r.request().method() === 'GET');
-  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-  const { counts } = await (await refreshed).json();
-  const card = page.getByRole('article', { name: 'dashboard-create-refresh', exact: true });
+  await save.answered;
+  const counts = await refreshCounts(page);
+  const card = requestCard(page, 'dashboard-create-refresh');
   await expect(card).toHaveCount(1);
-  release();
+  save.release();
   await expect(page.locator('#create-notice')).toContainText('Request created successfully.');
   await expect(card).toHaveCount(1);
   await expect(page.locator('.stat-total .stat-number')).toHaveText(String(counts.total));
@@ -189,7 +162,7 @@ test('a created request that a refresh loaded first appears once', async ({ page
 test('request validation, forbidden and not-found errors retain drafts for manual retry', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-errors');
   await loginUi(page);
-  const card = page.getByRole('article', { name: row.title, exact: true });
+  const card = requestCard(page, row.title);
   await expand(card);
   await card.getByRole('button', { name: `Edit details for ${row.title}` }).click();
   const title = card.getByRole('textbox', { name: 'Title', exact: true });
@@ -207,7 +180,7 @@ test('request validation, forbidden and not-found errors retain drafts for manua
     await page.unroute(`**/api/requests/${row.id}`);
   }
   await card.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByRole('article', { name: 'dashboard-errors saved', exact: true })).toBeVisible();
+  await expect(requestCard(page, 'dashboard-errors saved')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Edit details for dashboard-errors saved' })).toBeFocused();
 });
 
@@ -220,50 +193,39 @@ test('late queue responses cannot restore protected content after session loss',
   const initialStaff = page.waitForResponse(response => new URL(response.url()).pathname === '/api/staff' && response.status() === 200);
   await loginUi(page);
   await initialStaff;
-  await expect(page.getByRole('article', { name: row.title, exact: true }).first()).toBeVisible();
+  await expect(requestCard(page, row.title).first()).toBeVisible();
   await page.getByText('Manage support staff', { exact: true }).click();
   const refreshStaff = page.getByRole('button', { name: 'Refresh staff' });
   await expect(refreshStaff).toBeEnabled();
-  const { promise: held, resolve: release } = Promise.withResolvers();
-  const { promise: captured, resolve: capture } = Promise.withResolvers();
-  const { promise: finished, resolve: finish } = Promise.withResolvers();
-  await page.route('**/api/requests?*', async route => {
-    const response = await route.fetch();
-    expect(response.status()).toBe(200);
-    expect((await response.json()).items.some(item => item.id === row.id)).toBe(true);
-    capture();
-    await held;
-    await route.fulfill({ response }).catch(() => {});
-    finish();
-  });
+  const refresh = await holdResponse(page, '**/api/requests?*');
   try {
     await page.getByRole('button', { name: 'Refresh', exact: true }).click();
-    await captured;
-    expect((await page.request.post('/api/session/logout', { headers: await csrfHeaders(page.request) })).status()).toBe(204);
+    const { items } = await (await refresh.answered).json();
+    expect(items.some(item => item.id === row.id)).toBe(true);
+    await logoutApi(page.request);
     const denied = page.waitForResponse(response => new URL(response.url()).pathname === '/api/staff' && response.status() === 401);
     await refreshStaff.click();
     await denied;
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
     await expect(page.getByRole('article')).toHaveCount(0);
     await expect(page.locator('#staff-directory')).toHaveCount(0);
-    release();
-    await finished;
+    refresh.release();
+    await refresh.delivered;
     await expect(page.getByRole('article')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
     expect(staffReads).toBe(2);
   } finally {
-    release();
+    refresh.release();
     await page.unrouteAll({ behavior: 'wait' });
   }
 });
 
 test('dashboard desktop and narrow layouts retain labels and keyboard focus', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-layout');
-  const person = await (await request.post('/api/staff',
-    { headers: await csrfHeaders(request), data: { name: 'dashboard-layout staff' } })).json();
+  const person = await api(request, 'POST', '/api/staff', { name: 'dashboard-layout staff' });
   await loginUi(page);
   await page.getByRole('searchbox', { name: 'Search requests' }).fill(row.title);
-  const card = page.getByRole('article', { name: row.title, exact: true });
+  const card = requestCard(page, row.title);
   await expect(card).toBeVisible();
   await expect(card).toContainText('Requested by e2e-support');
   await expand(card);
@@ -350,25 +312,22 @@ test('request creation failures keep input and the created request appears once 
   expect(calls).toBe(1);
   await page.unroute('**/api/requests');
   await form.getByRole('button', { name: 'Create request', exact: true }).click();
-  await expect(page.getByRole('article', { name: 'dashboard-status created', exact: true })).toBeVisible();
+  await expect(requestCard(page, 'dashboard-status created')).toBeVisible();
 });
 
 test('assignment filters retain known staff beyond the first directory page', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-known-staff');
   const people = [];
   for (let i = 0; i < 28; i++) {
-    const response = await request.post('/api/staff', { headers: await csrfHeaders(request), data: { name: `Known staff ${i}` } });
-    expect(response.status()).toBe(201);
-    people.push(await response.json());
+    people.push(await api(request, 'POST', '/api/staff', { name: `Known staff ${i}` }));
   }
-  const first = await (await request.get('/api/staff?limit=25')).json();
+  const first = await api(request, 'GET', '/api/staff?limit=25');
   const person = people.find(p => !first.items.some(item => item.id === p.id));
   expect(person).toBeTruthy();
-  expect((await request.patch(`/api/requests/${row.id}/assignment`,
-    { headers: await csrfHeaders(request), data: { staffId: person.id } })).status()).toBe(200);
+  await api(request, 'PATCH', `/api/requests/${row.id}/assignment`, { staffId: person.id });
   await loginUi(page);
   await page.getByRole('searchbox', { name: 'Search requests' }).fill(row.title);
-  const card = page.getByRole('article', { name: row.title, exact: true });
+  const card = requestCard(page, row.title);
   await expand(card);
   await card.getByRole('combobox', { name: `Assigned staff for ${row.title}` }).selectOption('');
   await card.getByRole('button', { name: 'Save assignment' }).click();
@@ -396,7 +355,7 @@ test('a waiting request shows its respond-by time and urgency until support answ
   for (const name of ['comment', 'priority', 'status', 'no response times']) {
     rows.push(await api(request, 'POST', '/api/requests', { title: `${token} ${name}`, description: 'Waiting' }));
   }
-  const [commented, raised, started, older] = rows.map(row => page.getByRole('article', { name: row.title, exact: true }));
+  const [commented, raised, started, older] = rows.map(row => requestCard(page, row.title));
   const urgent = card => card.getByText('Urgent', { exact: true });
   const respondBy = card => card.getByText(/^Respond by /);
   const comment = async body => {
@@ -447,7 +406,7 @@ test('a new request goes below urgent ones, and support can list only urgent one
   const row = await seed(request, `${token} waiting`);
   await listFirst(page, [{ ...row, urgent: true }]);
   await loginUi(page);
-  const titles = page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
+  const titles = requestTitles(page);
   await expect(titles.first()).toHaveText(row.title);
   await createRequest(page, `${token} second`);
   await expect(titles.nth(0)).toHaveText(row.title);
@@ -469,7 +428,7 @@ test('the queue picks up new requests by itself, but waits while a card is open'
   await expect(page.getByText('0 matching requests loaded')).toBeVisible();
   await seed(request, `${token} first`);
   await page.clock.runFor(35_000);
-  const first = page.getByRole('article', { name: `${token} first`, exact: true });
+  const first = requestCard(page, `${token} first`);
   await expect(first).toBeVisible();
 
   await expand(first);
@@ -480,7 +439,7 @@ test('the queue picks up new requests by itself, but waits while a card is open'
   expect(asked).toBe(0);
   await expand(first);
   await page.clock.runFor(5_000);
-  await expect(page.getByRole('article', { name: `${token} second`, exact: true })).toBeVisible();
+  await expect(requestCard(page, `${token} second`)).toBeVisible();
 });
 
 test('Load more shows a request that turned urgent after the first page', async ({ page, request }) => {
@@ -496,7 +455,7 @@ test('Load more shows a request that turned urgent after the first page', async 
     await route.fulfill({ response, json: { ...await response.json(), items, nextCursor: query.has('cursor') ? null : 'more' } });
   });
   await loginUi(page);
-  const titles = page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
+  const titles = requestTitles(page);
   await expect(titles).toHaveText([first.title]);
 
   await page.getByRole('button', { name: 'Load more requests' }).click();
@@ -514,7 +473,7 @@ test('a new request is not placed above urgent ones still to load, and a new fil
     await route.fulfill({ response, json: { ...await response.json(), ...loaded } });
   });
   await loginUi(page);
-  const titles = page.getByRole('region', { name: 'Request queue' }).getByRole('heading', { level: 3 });
+  const titles = requestTitles(page);
   const refresh = page.getByRole('button', { name: 'Refresh', exact: true });
   await expect(titles).toHaveText([urgent.title]);
   await createRequest(page, `${token} first`);
@@ -549,7 +508,7 @@ test('a save on a tall card keeps its message in view, even after a failed refre
   const row = await api(request, 'POST', '/api/requests',
     { title: 'dashboard-tall card', description: 'Paper is stuck. '.repeat(120) });
   await loginUi(page);
-  const card = page.getByRole('article', { name: row.title, exact: true });
+  const card = requestCard(page, row.title);
   await expand(card);
   await page.route('**/api/requests?*', route => route.fulfill({ status: 503, json: { detail: 'Queue unavailable' } }));
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();

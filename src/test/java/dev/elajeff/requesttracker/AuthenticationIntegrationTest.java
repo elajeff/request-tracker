@@ -9,23 +9,16 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
 import dev.elajeff.requesttracker.email.EmailSender;
 import dev.elajeff.requesttracker.requests.RequestEscalation;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @AutoConfigureMetrics
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "server.servlet.session.cookie.secure=false")
 class AuthenticationIntegrationTest extends RequestApiTest {
-    @Autowired private JdbcTemplate jdbc;
-
     @Test
     void loginRotatesSessionAndLogoutRequiresCsrfAndInvalidatesIt() throws Exception {
         var client = new ApiSession(port, json);
@@ -150,7 +143,7 @@ class AuthenticationIntegrationTest extends RequestApiTest {
         assertEquals(200, requester.send("PUT", "/api/requests/" + id, "{\"title\":\"Edited\",\"description\":\"Changed\"}").statusCode());
         assertEquals(200, support.send("PATCH", "/api/requests/" + id + "/status", "{\"status\":\"IN_PROGRESS\"}").statusCode());
         assertEquals(409, requester.send("PUT", "/api/requests/" + id, "{\"title\":\"Late\",\"description\":\"Late\"}").statusCode());
-        var history = json.readTree(requester.send("GET", "/api/requests/" + id + "/history", null).body()).get("items");
+        var history = read(requester, "/api/requests/" + id + "/history").get("items");
         assertEquals(4, history.size());
         assertEquals(support.session().get("user").get("username").asString(), history.get(0).get("actorUsername").asString());
         assertEquals("NEW", history.get(0).get("oldValue").asString());
@@ -177,7 +170,7 @@ class AuthenticationIntegrationTest extends RequestApiTest {
         var stale = requester.send("PUT", path, json.writeValueAsString(
                 Map.of("title", "Original title", "description", "Requester edit", "original", original)));
         assertEquals(409, stale.statusCode(), stale.body());
-        var current = json.readTree(requester.send("GET", path, null).body());
+        var current = read(requester, path);
         assertEquals("Support title", current.get("title").asString());
         assertEquals("Details", current.get("description").asString());
         assertEquals("HIGH", current.get("priority").asString());
@@ -207,21 +200,21 @@ class AuthenticationIntegrationTest extends RequestApiTest {
         do {
             String path = "/api/requests?q=" + query + "&staffId=" + staff + "&limit=2&ownerId=" + UUID.randomUUID()
                     + (cursor == null ? "" : "&cursor=" + cursor);
-            var page = json.readTree(requester.send("GET", path, null).body());
+            var page = read(requester, path);
             assertEquals(6, page.get("counts").get("total").asInt());
             page.get("items").forEach(item -> found.add(item.get("id").asString()));
             cursor = page.get("nextCursor").isNull() ? null : page.get("nextCursor").asString();
         } while (cursor != null);
         assertEquals(owned, found);
-        var unassignedPage = json.readTree(requester.send("GET", "/api/requests?q=" + query + "&unassigned=true", null).body());
+        var unassignedPage = read(requester, "/api/requests?q=" + query + "&unassigned=true");
         assertEquals(1, unassignedPage.get("items").size());
         assertEquals(unassigned, unassignedPage.get("items").get(0).get("id").asString());
         assertEquals(404, requester.send("GET", "/api/requests/" + legacy, null).statusCode());
         assertEquals(200, support.send("GET", "/api/requests/" + legacy, null).statusCode());
-        var first = json.readTree(requester.send("GET", "/api/requests/" + owned.getFirst() + "/history?limit=1", null).body());
+        var first = read(requester, "/api/requests/" + owned.getFirst() + "/history?limit=1");
         assertFalse(first.get("nextCursor").isNull());
         String historyPath = "/api/requests/" + owned.getFirst() + "/history?limit=1&cursor=" + first.get("nextCursor").asString();
-        var last = json.readTree(requester.send("GET", historyPath, null).body());
+        var last = read(requester, historyPath);
         assertEquals("CREATED", last.get("items").get(0).get("field").asString());
         assertTrue(last.get("nextCursor").isNull());
         assertEquals(404, other.send("GET", historyPath, null).statusCode());
@@ -237,13 +230,13 @@ class AuthenticationIntegrationTest extends RequestApiTest {
         var posted = requester.send("POST", path, "{\"body\":\"  First comment  \"}");
         assertEquals(201, posted.statusCode(), posted.body());
         assertEquals(201, support.send("POST", path, "{\"body\":\"Second comment\"}").statusCode());
-        var items = json.readTree(requester.send("GET", path, null).body()).get("items");
+        var items = read(requester, path).get("items");
         assertEquals("Second comment", items.get(0).get("body").asString());
         assertEquals(support.session().get("user").get("username").asString(), items.get(0).get("authorUsername").asString());
         assertEquals("First comment", items.get(1).get("body").asString());
         assertEquals(requester.session().get("user").get("username").asString(), items.get(1).get("authorUsername").asString());
-        var first = json.readTree(requester.send("GET", path + "?limit=1", null).body());
-        var older = json.readTree(requester.send("GET", path + "?limit=1&cursor=" + first.get("nextCursor").asString(), null).body());
+        var first = read(requester, path + "?limit=1");
+        var older = read(requester, path + "?limit=1&cursor=" + first.get("nextCursor").asString());
         assertEquals("First comment", older.get("items").get(0).get("body").asString());
         assertTrue(older.get("nextCursor").isNull());
         assertEquals(400, requester.send("POST", path, "{\"body\":\"   \"}").statusCode());

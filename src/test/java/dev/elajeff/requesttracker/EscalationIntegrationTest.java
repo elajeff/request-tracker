@@ -15,24 +15,17 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.config.FixedDelayTask;
 import org.springframework.scheduling.config.ScheduledTask;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
-import org.springframework.transaction.support.TransactionTemplate;
 import dev.elajeff.requesttracker.requests.RequestEscalation;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @AutoConfigureMetrics
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "server.servlet.session.cookie.secure=false")
 class EscalationIntegrationTest extends RequestApiTest {
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private DataSource dataSource;
     @Autowired private RequestEscalation escalation;
-    @Autowired private TransactionTemplate transactions;
     @Autowired private MeterRegistry meters;
 
     @Test
@@ -41,13 +34,13 @@ class EscalationIntegrationTest extends RequestApiTest {
         var support = account("SUPPORT");
         String path = "/api/requests/" + create(requester, "Waiting");
         assertEquals(201, requester.send("POST", path + "/comments", "{\"body\":\"Any news?\"}").statusCode());
-        var waiting = json.readTree(requester.send("GET", path, null).body());
+        var waiting = read(requester, path);
         assertEquals(Instant.parse(waiting.get("createdAt").asString()).plus(Duration.ofHours(24)),
                 Instant.parse(waiting.get("respondBy").asString()));
         assertTrue(waiting.get("firstResponseAt").isNull());
 
         var raised = json.readTree(support.send("PATCH", path + "/priority", "{\"priority\":\"HIGH\"}").body());
-        var change = json.readTree(support.send("GET", path + "/history?limit=1", null).body()).get("items").get(0);
+        var change = read(support, path + "/history?limit=1").get("items").get(0);
         assertEquals(Instant.parse(change.get("changedAt").asString()).plus(Duration.ofHours(6)),
                 Instant.parse(raised.get("respondBy").asString()));
 

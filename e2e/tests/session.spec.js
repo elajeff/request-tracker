@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { api, createRequest, expand, loginApi, loginUi, csrfHeaders } from './auth.js';
+import {
+  api, createRequest, expand, loginApi, loginUi, logoutApi, requestCard, submitSignIn,
+} from './auth.js';
 
 test('requester owns persisted details and history while support alone manages the request', async ({ page, request }) => {
   await loginApi(request);
@@ -9,7 +11,7 @@ test('requester owns persisted details and history while support alone manages t
   const form = page.getByRole('complementary', { name: 'Create request' });
   await expect(form.getByRole('combobox', { name: 'Priority', exact: true })).toBeHidden();
   const created = await createRequest(page, 'e2e-private requester', 'Requester details');
-  const card = page.getByRole('article', { name: created.title, exact: true });
+  const card = requestCard(page, created.title);
   await expect(card).toContainText('Requester details');
   await expect(card).not.toContainText('Requested by');
   await expand(card);
@@ -21,10 +23,7 @@ test('requester owns persisted details and history while support alone manages t
   await page.reload();
   await expect(card).toContainText('Edited requester details');
   await expand(card);
-  const updated = await request.patch(`/api/requests/${created.id}/status`, {
-    headers: await csrfHeaders(request), data: { status: 'IN_PROGRESS' },
-  });
-  expect(updated.status()).toBe(200);
+  await api(request, 'PATCH', `/api/requests/${created.id}/status`, { status: 'IN_PROGRESS' });
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(card.getByRole('button', { name: `Edit details for ${created.title}` })).toHaveCount(0);
   await card.getByText('Change history', { exact: true }).click();
@@ -37,14 +36,14 @@ test('requester owns persisted details and history while support alone manages t
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await loginUi(page, 'OTHER');
-  await expect(page.getByRole('article', { name: created.title, exact: true })).toHaveCount(0);
+  await expect(requestCard(page, created.title)).toHaveCount(0);
 });
 
 test('a requester reopens a resolved request with a reason or without one', async ({ page, request }) => {
   await loginApi(request);
   await loginUi(page, 'REQUESTER');
   const created = await createRequest(page, 'e2e-reopen requester');
-  const card = page.getByRole('article', { name: created.title, exact: true });
+  const card = requestCard(page, created.title);
   const resolve = async () => {
     for (const status of ['IN_PROGRESS', 'RESOLVED']) {
       await api(request, 'PATCH', `/api/requests/${created.id}/status`, { status });
@@ -73,17 +72,14 @@ test('a requester reopens a resolved request with a reason or without one', asyn
 
 test('invalidated server session clears private content and permits a fresh login', async ({ page }) => {
   await loginUi(page, 'REQUESTER');
-  const logout = await page.request.post('/api/session/logout', { headers: await csrfHeaders(page.request) });
-  expect(logout.status()).toBe(204);
+  await logoutApi(page.request);
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.getByText('Your session ended. Sign in again.', { exact: true })).toBeVisible();
   await expect(page.getByText('API unavailable', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('article')).toHaveCount(0);
-  await page.getByRole('textbox', { name: 'Username', exact: true }).fill('e2e-support');
-  await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_PASSWORD);
   await page.route('**/api/requests?*', () => {});
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await submitSignIn(page, 'e2e-support');
   await expect(page.getByText('Manage support staff', { exact: true })).toBeVisible();
   await expect(page.getByText('API unavailable', { exact: true })).toHaveCount(0);
 });
@@ -96,16 +92,13 @@ test('text typed before the session ended comes back only for the same user', as
   const typeThenLoseSession = async () => {
     await title.fill('e2e-unsent title');
     await description.fill('Unsent description');
-    const logout = await page.request.post('/api/session/logout', { headers: await csrfHeaders(page.request) });
-    expect(logout.status()).toBe(204);
+    await logoutApi(page.request);
     await form.getByRole('button', { name: 'Create request', exact: true }).click();
     await expect(page.getByText('Your session ended. Sign in again.', { exact: true })).toBeVisible();
   };
   // loginUi reloads the page, which drops unsent text for everyone.
   const signInAgain = async username => {
-    await page.getByRole('textbox', { name: 'Username', exact: true }).fill(username);
-    await page.getByLabel('Password', { exact: true }).fill(process.env.E2E_PASSWORD);
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await submitSignIn(page, username);
     await expect(page.locator('.signed-in')).toContainText(username);
   };
 
@@ -126,12 +119,9 @@ test('text typed before the session ended comes back only for the same user', as
 
 test('a wrong password clears the password and keeps the username', async ({ page }) => {
   await page.goto('/');
-  const username = page.getByRole('textbox', { name: 'Username', exact: true });
-  await username.fill('e2e-support');
-  await page.getByLabel('Password', { exact: true }).fill('not-the-password');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await submitSignIn(page, 'e2e-support', 'not-the-password');
   await expect(page.getByText('Invalid username or password', { exact: true })).toBeVisible();
-  await expect(username).toHaveValue('e2e-support');
+  await expect(page.getByRole('textbox', { name: 'Username', exact: true })).toHaveValue('e2e-support');
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
 });
 
@@ -174,14 +164,11 @@ test('requester keeps an open edit form when support moves the request on', asyn
   await loginApi(request);
   await loginUi(page, 'REQUESTER');
   const created = await createRequest(page, 'e2e-draft kept', 'Original details');
-  const card = page.getByRole('article', { name: created.title, exact: true });
+  const card = requestCard(page, created.title);
   await expand(card);
   await card.getByRole('button', { name: `Edit details for ${created.title}` }).click();
   await card.getByRole('textbox', { name: 'Description', exact: true }).fill('Text typed before the status changed');
-  const moved = await request.patch(`/api/requests/${created.id}/status`, {
-    headers: await csrfHeaders(request), data: { status: 'IN_PROGRESS' },
-  });
-  expect(moved.status()).toBe(200);
+  await api(request, 'PATCH', `/api/requests/${created.id}/status`, { status: 'IN_PROGRESS' });
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(card.getByText('In progress', { exact: true })).toBeVisible();
   await expect(card.getByRole('textbox', { name: 'Description', exact: true })).toHaveValue('Text typed before the status changed');

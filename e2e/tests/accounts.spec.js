@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { csrfHeaders, loginApi, loginUi, mutate, signIn } from './auth.js';
+import { api, loginApi, loginUi, mutate, signIn } from './auth.js';
 
 async function open(page) {
   await page.getByText('Manage accounts', { exact: true }).click();
@@ -50,9 +50,7 @@ test('support creates an account and changes its status, role and password', asy
   await expect(email).toBeFocused();
   await expect(row.getByRole('button', { name: 'Save email' })).toBeDisabled();
 
-  const changed = await page.request.put(`/api/accounts/${username}/email`,
-    { headers: await csrfHeaders(page.request), data: { email: `moved-${username}@example.com` } });
-  expect(changed.ok(), await changed.text()).toBeTruthy();
+  await api(page.request, 'PUT', `/api/accounts/${username}/email`, { email: `moved-${username}@example.com` });
   await page.getByRole('button', { name: 'Refresh accounts' }).click();
   await expect(email).toHaveValue(`moved-${username}@example.com`);
   await expect(page.getByRole('button', { name: 'Refresh accounts' })).toBeFocused();
@@ -68,10 +66,7 @@ test('support can reset their own password but cannot disable or demote themselv
   const username = `self-${randomUUID().slice(0, 8)}`;
   const password = `first-${randomUUID()}`;
   await loginApi(request);
-  const created = await request.post('/api/accounts', {
-    headers: await csrfHeaders(request), data: { username, role: 'SUPPORT', password },
-  });
-  expect(created.status()).toBe(201);
+  await api(request, 'POST', '/api/accounts', { username, role: 'SUPPORT', password });
   await signIn(page, username, password);
   await open(page);
   await page.getByRole('searchbox', { name: 'Search accounts' }).fill(username);
