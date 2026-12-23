@@ -36,10 +36,12 @@ class StaffIntegrationTest extends SupportApiTest {
         jdbc.update("INSERT INTO support_staff (id,name,active) VALUES (?, ' ', false)", blank);
         assertEquals(409, send("PATCH", "/api/staff/" + blank + "/active", Map.of("active", true)).statusCode());
         String token = UUID.randomUUID().toString();
-        UUID adams = UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
-        UUID smithOne = UUID.fromString("00000000-0000-0000-0000-000000000001");
-        UUID smithTwo = UUID.fromString("00000000-0000-0000-0000-000000000002");
-        UUID adler = UUID.fromString("00000000-0000-0000-0000-000000000003");
+        // New on every run, keeping the order: Adams has the highest ID and the two Smiths differ at the end.
+        String middle = UUID.randomUUID().toString().substring(8, 35);
+        UUID adams = UUID.fromString("ffffffff" + middle + "0");
+        UUID smithOne = UUID.fromString("00000000" + middle + "1");
+        UUID smithTwo = UUID.fromString("00000000" + middle + "2");
+        UUID adler = UUID.fromString("00000000" + middle + "3");
         jdbc.update("INSERT INTO support_staff (id,name) VALUES (?,?), (?,?), (?,?), (?,?)",
                 smithTwo, token + " Smith, Jr", adams, token + " Adams", smithOne, token + " Smith, Jr",
                 adler, token + " adler");
