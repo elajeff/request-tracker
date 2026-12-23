@@ -51,6 +51,13 @@ class ServiceRequestIntegrationTest extends SupportApiTest {
     }
 
     @Test
+    void textWithANullCharacterIsRejected() throws Exception {
+        String body = json.writeValueAsString(Map.of("title", "Null\0title", "description", "Details"));
+        assertEquals(400, support.send("POST", "/api/requests", body).statusCode());
+        assertEquals(400, support.send("GET", "/api/requests?q=%00", null).statusCode());
+    }
+
+    @Test
     void statusMovesForwardAndIsPersisted() throws Exception {
         String path = "/api/requests/" + create(support, "Status test");
         assertEquals(409, support.send("PATCH", path + "/status", "{\"status\":\"RESOLVED\"}").statusCode());
