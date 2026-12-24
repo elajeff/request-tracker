@@ -94,7 +94,7 @@ export function useSession() {
         } catch {
           /* Non-JSON proxy errors remain readable. */
         }
-        throw new Error(message);
+        throw new Error(message, { cause: response.status });
       }
       return (text ? JSON.parse(text) : undefined) as T;
     },

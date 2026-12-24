@@ -81,13 +81,13 @@ public class ServiceRequestController {
     @PatchMapping("/{id}/priority")
     public ServiceRequest updatePriority(@PathVariable UUID id,
             @Valid @RequestBody UpdateServiceRequestPriorityRequest request) {
-        return service.updatePriority(id, request.priority());
+        return service.updatePriority(id, request.priority(), request.original());
     }
 
     @PatchMapping("/{id}/assignment")
     public ServiceRequest updateAssignment(@PathVariable UUID id,
             @Valid @RequestBody UpdateServiceRequestAssignmentRequest request) {
-        return service.updateAssignment(id, request.staffId());
+        return service.updateAssignment(id, request.staffId(), request.original());
     }
 
     @GetMapping("/{id}/history")

@@ -37,7 +37,10 @@ export function AssignmentForm({
           control: select.current,
           path: "/assignment",
           method: "PATCH",
-          body: pending ? { staffId: pending } : { unassign: true },
+          body: {
+            ...(pending ? { staffId: pending } : { unassign: true }),
+            original: { staffId: request.assigneeId },
+          },
           fields: (item) => ({
             assignee: item.assignee,
             assigneeId: item.assigneeId,

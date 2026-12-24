@@ -103,6 +103,36 @@ test('create staff, assign and unassign requests, and filter the queue', async (
   await expect(titles(page)).toHaveText([waiting.title, assigned.title]);
 });
 
+test('a save over a change by someone else is refused once and shows that change', async ({ page, request }) => {
+  const first = await api(request, 'POST', '/api/staff', { name: 'E2E conflict first' });
+  const second = await api(request, 'POST', '/api/staff', { name: 'E2E conflict second' });
+  const created = await api(request, 'POST', '/api/requests', { title: 'e2e-conflict request', description: 'Initial details' });
+  const path = `/api/requests/${created.id}`;
+  await api(request, 'PATCH', `${path}/assignment`, { staffId: first.id });
+  await search(page, created.title);
+  const item = card(page, created.title);
+  await expand(item);
+  await api(request, 'PATCH', `${path}/priority`, { priority: 'HIGH' });
+  await api(request, 'PATCH', `${path}/assignment`, { staffId: second.id });
+
+  await item.getByRole('combobox', { name: `Priority for ${created.title}` }).selectOption('LOW');
+  const savePriority = item.getByRole('button', { name: `Save priority for ${created.title}` });
+  await savePriority.click();
+  await expect(item.locator(':scope > .notice')).toContainText('The priority was changed in the meantime');
+  await expect(item.locator('.pill.priority-high')).toBeVisible();
+  await savePriority.click();
+  await expect(item.locator('.pill.priority-low')).toBeVisible();
+
+  await api(request, 'PATCH', `${path}/assignment`, { staffId: first.id });
+  await item.getByRole('combobox', { name: `Assigned staff for ${created.title}` }).selectOption('');
+  const saveAssignment = item.getByRole('button', { name: 'Save assignment' });
+  await saveAssignment.click();
+  await expect(item.locator(':scope > .notice')).toContainText('The assignment was changed in the meantime');
+  await expect(item).toContainText('Assigned staff: E2E conflict first');
+  await saveAssignment.click();
+  await expect(item).toContainText('Assigned staff: Unassigned');
+});
+
 test('status and priority changes persist with before/after history', async ({ page, request }) => {
   await search(page, 'e2e-history');
   const created = await create(page, 'e2e-history changes');

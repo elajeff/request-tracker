@@ -19,6 +19,8 @@ API:
 | `GET /api/staff?q=&limit=&cursor=` | |
 | `PATCH /api/requests/{id}/assignment` | `{"staffId": "<uuid>"}` or `{"unassign": true}` |
 
+An assignment can include who the request was assigned to before, as `"original": {"staffId": "<uuid>"}` with `null` for nobody. If someone else has changed it since, the answer is 409 and nothing is saved. `PATCH /api/requests/{id}/priority` does the same with `"original": {"priority": "LOW"}`. The dashboard sends both.
+
 Filter the request queue with `staffId=<uuid>` or `unassigned=true`, not both. `urgent=true` lists only urgent requests, on its own or with either of them.
 
 ## History
