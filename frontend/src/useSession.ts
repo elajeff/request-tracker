@@ -7,6 +7,10 @@ const STILL_CONNECTING =
   "Still connecting. If the server was idle, it can take about 15 seconds to start.";
 const CONNECT_FAILED = "Could not connect. Use Retry connection.";
 
+// The tabs of a browser share one session cookie, so signing in or out in one
+// changes the user of all of them.
+const otherTabs = new BroadcastChannel("session");
+
 export function useSession() {
   const [session, setSession] = useState<SessionView | null>(null);
   const [notice, setNotice] = useState(CONNECTING);
@@ -57,6 +61,17 @@ export function useSession() {
       }
     }
   }, [clear]);
+  /** Loads the new session after signing in or out, here and in the other tabs. */
+  const userChanged = useCallback(
+    async (message: string) => {
+      clear(message);
+      await refresh();
+      // Last, because the server stores the new CSRF token on the first refresh
+      // and answers 500 if two tabs ask for it at once.
+      otherTabs.postMessage(null);
+    },
+    [clear, refresh],
+  );
   /**
    * Refreshes while the sign-in page shows "Connecting…". Returns false if the
    * server can't be reached.
@@ -113,6 +128,9 @@ export function useSession() {
     // refresh only sets state after the response arrives; the rule cannot see past the await.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
+    const onUserChanged = () => void refresh();
+    otherTabs.addEventListener("message", onUserChanged);
+    return () => otherTabs.removeEventListener("message", onUserChanged);
   }, [refresh]);
   useEffect(() => {
     if (notice !== CONNECTING) return;
@@ -123,7 +141,7 @@ export function useSession() {
     session,
     notice,
     setNotice,
-    clear,
+    userChanged,
     refresh,
     connect,
     api,

@@ -24,8 +24,7 @@ export function App() {
         },
         body: new URLSearchParams({ username, password }),
       });
-      auth.clear("");
-      await auth.refresh();
+      await auth.userChanged("");
     } catch (error) {
       auth.setNotice(errorMessage(error));
       await auth.refresh();
@@ -68,8 +67,7 @@ export function App() {
           logout={async () => {
             await auth.api<void>("/api/session/logout", { method: "POST" });
             keepDraftsFor(null);
-            auth.clear("Signed out.");
-            await auth.refresh();
+            await auth.userChanged("Signed out.");
           }}
         />
       ) : (
