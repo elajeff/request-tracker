@@ -122,7 +122,7 @@ export function useSession() {
         } catch {
           /* Error pages from Tomcat and proxies are HTML. */
         }
-        throw new Error(message);
+        throw new Error(message, { cause: response.status });
       }
       return (text ? JSON.parse(text) : undefined) as T;
     },

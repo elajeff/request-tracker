@@ -82,6 +82,27 @@ class StaffIntegrationTest extends SupportApiTest {
     }
 
     @Test
+    void assignmentAndPriorityFromAnOlderCardDoNotOverwriteAnotherChange() throws Exception {
+        String first = staff("First pick").get("id").asString();
+        String second = staff("Second pick").get("id").asString();
+        String path = "/api/requests/" + request("Changed by two people");
+        String nobody = "{\"staffId\":\"%s\",\"original\":{\"staffId\":null}}";
+        assertEquals(200, support.send("PATCH", path + "/assignment", nobody.formatted(first)).statusCode());
+        assertEquals(200, support.send("PATCH", path + "/assignment", nobody.formatted(first)).statusCode());
+        assertEquals(409, support.send("PATCH", path + "/assignment", nobody.formatted(second)).statusCode());
+
+        Map<String, Object> medium = Map.of("priority", "MEDIUM");
+        ok("PATCH", path + "/priority", Map.of("priority", "HIGH", "original", medium), 200);
+        ok("PATCH", path + "/priority", Map.of("priority", "HIGH", "original", medium), 200);
+        ok("PATCH", path + "/priority", Map.of("priority", "LOW", "original", medium), 409);
+
+        JsonNode current = ok("GET", path, null, 200);
+        assertEquals(first, current.get("assigneeId").asString());
+        assertEquals("HIGH", current.get("priority").asString());
+        ok("PATCH", path + "/assignment", Map.of("staffId", second, "original", Map.of("staffId", first)), 200);
+    }
+
+    @Test
     void deactivationAndReactivationAreRecordedOnUnresolvedRequestsOfThatPerson() throws Exception {
         String person = staff("Leaving staff").get("id").asString();
         String open = request("Still open");

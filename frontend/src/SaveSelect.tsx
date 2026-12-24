@@ -8,6 +8,7 @@ export function SaveSelect({
   name,
   request,
   options,
+  original,
   fields,
   busy,
   save,
@@ -16,6 +17,8 @@ export function SaveSelect({
   name: string;
   request: ServiceRequest;
   options: string[];
+  /** What the card shows, so the server can refuse to overwrite a newer change. */
+  original?: Partial<ServiceRequest>;
   fields: SaveRequest["fields"];
   busy: boolean;
   save: (change: SaveRequest) => Promise<void>;
@@ -54,7 +57,7 @@ export function SaveSelect({
               control: select.current,
               path: `/${field}`,
               method: "PATCH",
-              body: { [field]: pending },
+              body: { [field]: pending, original },
               fields,
               message: `${name} updated.`,
               onSaved: () => setChoice(null),

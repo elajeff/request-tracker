@@ -139,11 +139,16 @@ public class ServiceRequestService {
     }
 
     @Transactional
-    public ServiceRequest updatePriority(UUID id, ServiceRequestPriority priority) {
+    public ServiceRequest updatePriority(UUID id, ServiceRequestPriority priority,
+            UpdateServiceRequestPriorityRequest.Original original) {
         Account account = currentAccount.required();
         ServiceRequest current = findForUpdate(account, id);
         if (current.priority() == priority) {
             return current;
+        }
+        if (original != null && current.priority() != original.priority()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The priority was changed in the meantime. Save again to replace it.");
         }
         repository.updatePriority(id, priority);
         recordChange(account, id, HistoryField.PRIORITY, current.priority().name(), priority.name());
@@ -151,11 +156,16 @@ public class ServiceRequestService {
     }
 
     @Transactional
-    public ServiceRequest updateAssignment(UUID id, UUID staffId) {
+    public ServiceRequest updateAssignment(UUID id, UUID staffId,
+            UpdateServiceRequestAssignmentRequest.Original original) {
         Account account = currentAccount.required();
         ServiceRequest current = findForUpdate(account, id);
         if (Objects.equals(current.assigneeId(), staffId)) {
             return current;
+        }
+        if (original != null && !Objects.equals(current.assigneeId(), original.staffId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "The assignment was changed in the meantime. Save again to replace it.");
         }
         SupportStaff selected = null;
         if (staffId != null) {

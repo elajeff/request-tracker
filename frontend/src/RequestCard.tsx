@@ -76,6 +76,12 @@ export const RequestCard = memo(function RequestCard({
       setNotice(message);
     } catch (error) {
       setNotice(`Could not update request: ${errorMessage(error)}`);
+      // Refused because the request changed, so show what it is now.
+      if (error instanceof Error && error.cause === 409)
+        await api<ServiceRequest>(`/api/requests/${request.id}`).then(
+          (latest) => onUpdated(request, latest),
+          () => {},
+        );
     } finally {
       lock.current = false;
       setBusy(false);
@@ -143,6 +149,7 @@ export const RequestCard = memo(function RequestCard({
                   name="Priority"
                   request={request}
                   options={requestPriorities}
+                  original={{ priority: request.priority }}
                   fields={(item) => ({
                     priority: item.priority,
                     respondBy: item.respondBy,
