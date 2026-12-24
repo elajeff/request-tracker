@@ -844,11 +844,6 @@ details[open] > .request-summary::before {
   min-width: 180px;
 }
 
-.assignment-form small {
-  flex-basis: 100%;
-  color: var(--muted);
-}
-
 .request-reopen,
 .request-history,
 .request-comments {

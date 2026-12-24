@@ -76,7 +76,6 @@ export function AssignmentForm({
       >
         Save assignment
       </button>
-      <small>More staff are listed under Manage support staff.</small>
     </form>
   );
 }

@@ -33,6 +33,8 @@ test('requester owns persisted details and history while support alone manages t
   ]);
   await expect(history.getByText(/status · e2e-support/)).toBeVisible();
   await expect(history.getByText(/description · e2e-requester/)).toBeVisible();
+  // Loading the staff list would be refused for a requester and show an error here.
+  await expect(page.locator('.queue-messages')).toBeEmpty();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
   await loginUi(page, 'OTHER');
