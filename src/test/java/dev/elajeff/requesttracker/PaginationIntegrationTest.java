@@ -58,6 +58,8 @@ class PaginationIntegrationTest extends SupportApiTest {
         assertEquals(0, read(support, "/api/requests?q=" + encode("50__\\ " + token)).get("items").size());
         // "#" is only dropped in front of a shown ID, so other searches keep it.
         assertEquals(0, read(support, "/api/requests?q=" + encode("#" + token)).get("items").size());
+        // Part of the random ID is no match, or short numbers would find requests that don't contain them.
+        assertFalse(allIds(support, "/api/requests?q=" + target.substring(9, 18)).contains(target));
         JsonNode empty = read(support, "/api/requests?q=" + UUID.randomUUID());
         assertEquals(0, empty.get("items").size());
         assertTrue(empty.get("nextCursor").isNull());
