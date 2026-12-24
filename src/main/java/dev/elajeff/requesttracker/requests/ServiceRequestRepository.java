@@ -57,8 +57,13 @@ public class ServiceRequestRepository {
                 title, description, id);
     }
 
+    /**
+     * Also sets the first response time if there is none. In one UPDATE, because a second one in the same transaction
+     * makes Postgres check the assignee again, which deadlocks with a rename of that person.
+     */
     public void updateStatus(UUID id, ServiceRequestStatus status) {
-        jdbc.update("UPDATE service_requests SET status = ? WHERE id = ?", status.name(), id);
+        jdbc.update("UPDATE service_requests SET status = ?, first_response_at = coalesce(first_response_at, now()) WHERE id = ?",
+                status.name(), id);
     }
 
     /** Back to NEW and waiting for a first response. Writing priority starts a new respond-by window, see V10. */
@@ -68,11 +73,6 @@ public class ServiceRequestRepository {
 
     public void updatePriority(UUID id, ServiceRequestPriority priority) {
         jdbc.update("UPDATE service_requests SET priority = ? WHERE id = ?", priority.name(), id);
-    }
-
-    /** Sets the first response time once; later calls change nothing. */
-    public void recordFirstResponse(UUID id) {
-        jdbc.update("UPDATE service_requests SET first_response_at = now() WHERE id = ? AND first_response_at IS NULL", id);
     }
 
     /**

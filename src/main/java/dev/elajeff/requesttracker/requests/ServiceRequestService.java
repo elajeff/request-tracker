@@ -111,11 +111,8 @@ public class ServiceRequestService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Cannot change status from " + current.status() + " to " + status);
         }
+        // Counts as a first response, as only support reaches this, see SecurityConfiguration.
         repository.updateStatus(id, status);
-        // Only support reaches this, see SecurityConfiguration.
-        if (current.status() == ServiceRequestStatus.NEW) {
-            repository.recordFirstResponse(id);
-        }
         recordChange(account, id, HistoryField.STATUS, current.status().name(), status.name());
         emails.queueForOwner(id, account.id(), current.title(), "Support changed your request \"" + current.title()
                 + "\" to " + status.name().replace('_', ' ').toLowerCase(Locale.ROOT) + ".\n\nRequest ID: " + id);
