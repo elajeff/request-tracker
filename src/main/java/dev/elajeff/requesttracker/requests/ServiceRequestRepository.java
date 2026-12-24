@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
@@ -28,6 +29,10 @@ public class ServiceRequestRepository {
     private static final RowMapper<RequestComment> COMMENT_ROW_MAPPER = (row, number) -> new RequestComment(
             row.getLong("id"), row.getString("body"), row.getTimestamp("created_at").toInstant(),
             row.getString("author_username"));
+
+    // Cards show the first 8 characters of the ID.
+    private static final Pattern SHOWN_OR_WHOLE_ID =
+            Pattern.compile("[0-9a-fA-F]{8}((-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})?");
 
     private static final String SELECT_REQUEST = """
             SELECT r.id, r.title, r.description, r.status, r.priority, r.created_at, r.respond_by, r.first_response_at,
@@ -104,14 +109,19 @@ public class ServiceRequestRepository {
         // Looked up first: with a subquery here Postgres walks the queue order index, which is slow for rare terms.
         List<UUID> namedStaff = jdbc.queryForList(
                 "SELECT id FROM support_staff WHERE strpos(lower(name), lower(?)) > 0", UUID.class, query);
-        // The left side of LIKE is the expression in service_requests_search_idx.
+        // The left side of LIKE is the expression in service_requests_text_idx.
         String sql = SELECT_REQUEST + """
-                WHERE (lower(r.title || ' ' || r.description || ' ' || r.id::text) LIKE lower(?)
-                    OR r.assignee_id = ANY (?))
-                """;
+                WHERE (lower(r.title || ' ' || r.description) LIKE lower(?)
+                    OR r.assignee_id = ANY (?)""";
         List<Object> parameters = new ArrayList<>();
         parameters.add("%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
         parameters.add(namedStaff.toArray(UUID[]::new));
+        if (SHOWN_OR_WHOLE_ID.matcher(query).matches()) {
+            sql += " OR r.id BETWEEN ? AND ?";
+            parameters.add(UUID.fromString(query + "00000000-0000-0000-0000-000000000000".substring(query.length())));
+            parameters.add(UUID.fromString(query + "ffffffff-ffff-ffff-ffff-ffffffffffff".substring(query.length())));
+        }
+        sql += ")";
         if (ownerId != null) {
             sql += " AND r.owner_id = ?";
             parameters.add(ownerId);
