@@ -57,6 +57,15 @@ export function useSession() {
       }
     }
   }, [clear]);
+  /**
+   * Refreshes while the sign-in page shows "Connecting…". Returns false if the
+   * server can't be reached.
+   */
+  const connect = useCallback(async () => {
+    setNotice(CONNECTING);
+    await refresh();
+    return current.current !== null;
+  }, [refresh]);
   const api: Api = useCallback(
     async <T>(path: string, options: RequestInit = {}): Promise<T> => {
       const startedIn = epoch.current;
@@ -104,21 +113,19 @@ export function useSession() {
     // refresh only sets state after the response arrives; the rule cannot see past the await.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
-    const timer = window.setTimeout(
-      () =>
-        setNotice((previous) =>
-          previous === CONNECTING ? STILL_CONNECTING : previous,
-        ),
-      2000,
-    );
-    return () => window.clearTimeout(timer);
   }, [refresh]);
+  useEffect(() => {
+    if (notice !== CONNECTING) return;
+    const timer = window.setTimeout(() => setNotice(STILL_CONNECTING), 2000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   return {
     session,
     notice,
     setNotice,
     clear,
     refresh,
+    connect,
     api,
     generation,
   };

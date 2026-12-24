@@ -14,6 +14,9 @@ export function App() {
     if (busy) return;
     setBusy(true);
     try {
+      // The session this page loaded with can have expired, and its CSRF token with it.
+      if (!(await auth.connect())) return;
+      auth.setNotice("Signing in…");
       await auth.api<void>("/api/session/login", {
         method: "POST",
         headers: {
@@ -138,7 +141,7 @@ export function App() {
           {!auth.session && (
             <button
               className="button button-secondary"
-              onClick={() => void auth.refresh()}
+              onClick={() => void auth.connect()}
             >
               Retry connection
             </button>
