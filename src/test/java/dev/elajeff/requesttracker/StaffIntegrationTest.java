@@ -151,6 +151,21 @@ class StaffIntegrationTest extends SupportApiTest {
     }
 
     @Test
+    void startingARequestDoesNotWaitForARenameOfItsAssignee() throws Exception {
+        String person = staff("Being renamed").get("id").asString();
+        String request = request("Started during a rename");
+        assign(request, person, 200);
+
+        transactions.executeWithoutResult(status -> {
+            jdbc.queryForList("SELECT id FROM support_staff WHERE id = ?::uuid FOR UPDATE", person);
+            assertTrue(sendUntilBlocked(support, "PATCH", "/api/requests/" + request + "/status",
+                    "{\"status\":\"IN_PROGRESS\"}").isDone());
+        });
+
+        assertFalse(ok("GET", "/api/requests/" + request, null, 200).get("firstResponseAt").isNull());
+    }
+
+    @Test
     void staffAndUnassignedFiltersCombineWithSearchAndStablePagination() throws Exception {
         String query = UUID.randomUUID().toString();
         String person = staff("Filter staff").get("id").asString();
