@@ -29,6 +29,7 @@ export const RequestCard = memo(function RequestCard({
   staff: SupportStaff[];
   onUpdated: (request: ServiceRequest, fields: Partial<ServiceRequest>) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -93,7 +94,7 @@ export const RequestCard = memo(function RequestCard({
           {notice}
         </p>
       )}
-      <details>
+      <details onToggle={(event) => setOpen(event.currentTarget.open)}>
         <RequestSummary request={request} support={support} />
         <div className="request-body">
           <p className="request-description">{request.description}</p>
@@ -159,13 +160,14 @@ export const RequestCard = memo(function RequestCard({
               />
             </>
           )}
-          <History request={request} api={api} />
+          <History request={request} api={api} cardOpen={open} />
           <Comments
             request={request}
             api={api}
+            cardOpen={open}
             onPosted={(comment) => {
-              // A support comment is a first response, which also clears urgent.
-              if (support)
+              // The first support comment is the response, which also clears urgent.
+              if (support && !request.firstResponseAt)
                 onUpdated(request, {
                   firstResponseAt: comment.createdAt,
                   urgent: false,

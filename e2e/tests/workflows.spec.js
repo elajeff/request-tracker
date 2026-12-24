@@ -174,12 +174,18 @@ test('a comment added from the card is listed with its author and kept after a r
 });
 
 test('refreshing comments shows new replies and keeps a comment posted during the refresh', async ({ page, request }) => {
+  const created = await api(request, 'POST', '/api/requests',
+    { title: 'e2e-comment-refresh thread', description: 'Initial details' });
+  const path = `/api/requests/${created.id}/comments`;
+  // Answered before the page loads it, because the first answer from a card loads its comments again.
+  await api(request, 'POST', path, { body: 'Initial comment' });
+  let loads = 0;
+  page.on('request', sent => {
+    if (sent.method() === 'GET' && new URL(sent.url()).pathname === path) loads++;
+  });
   await search(page, 'e2e-comment-refresh');
-  const created = await create(page, 'e2e-comment-refresh thread');
   const item = card(page, created.title);
   await expand(item);
-  const path = `/api/requests/${created.id}/comments`;
-  await api(request, 'POST', path, { body: 'Initial comment' });
   await item.getByText('Comments', { exact: true }).click();
   const comments = item.getByRole('list', { name: `Comments on ${created.title}` })
     .getByRole('listitem').getByRole('paragraph');
@@ -198,14 +204,46 @@ test('refreshing comments shows new replies and keeps a comment posted during th
   await expect(comments).toHaveText([
     'Posted during refresh', 'Posted from a different session', 'Initial comment',
   ]);
+  expect(loads).toBe(2);
+});
+
+test('new comments and changes show up on reopening the list or the card and on Refresh', async ({ page, request }) => {
+  await search(page, 'e2e-entries');
+  const created = await create(page, 'e2e-entries thread');
+  const item = card(page, created.title);
+  const path = `/api/requests/${created.id}`;
+  const comments = item.getByRole('list', { name: `Comments on ${created.title}` });
+  await expand(item);
+  await item.getByText('Change history', { exact: true }).click();
+  await item.getByText('Comments', { exact: true }).click();
+  await expect(item.getByText('No comments yet.')).toBeVisible();
+
+  await item.getByText('Comments', { exact: true }).click();
+  await api(request, 'POST', `${path}/comments`, { body: 'Posted while the list was closed' });
+  await item.getByText('Comments', { exact: true }).click();
+  await expect(comments).toContainText('Posted while the list was closed');
+
+  await expand(item);
+  await api(request, 'POST', `${path}/comments`, { body: 'Posted while the card was closed' });
+  await api(request, 'PATCH', `${path}/priority`, { priority: 'HIGH' });
+  await expand(item);
+  await expect(comments).toContainText('Posted while the card was closed');
+  await expect(item.getByRole('list', { name: `Change history for ${created.title}` })).toContainText('Medium → High');
+
+  await api(request, 'POST', `${path}/comments`, { body: 'Posted before Refresh' });
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(comments).toContainText('Posted before Refresh');
 });
 
 test('a comment whose save returns late is listed below a newer comment loaded by a refresh', async ({ page, request }) => {
+  const created = await api(request, 'POST', '/api/requests',
+    { title: 'e2e-comment-late thread', description: 'Initial details' });
+  const path = `/api/requests/${created.id}/comments`;
+  // Answered before the page loads it, for the same reason as above.
+  await api(request, 'PATCH', `/api/requests/${created.id}/status`, { status: 'IN_PROGRESS' });
   await search(page, 'e2e-comment-late');
-  const created = await create(page, 'e2e-comment-late thread');
   const item = card(page, created.title);
   await expand(item);
-  const path = `/api/requests/${created.id}/comments`;
   await item.getByText('Comments', { exact: true }).click();
   const comments = item.getByRole('list', { name: `Comments on ${created.title}` })
     .getByRole('listitem').getByRole('paragraph');

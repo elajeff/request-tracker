@@ -1,4 +1,3 @@
-import { useEffect, useEffectEvent, useRef } from "react";
 import type { Api, RequestHistoryEntry, ServiceRequest } from "./types";
 import { label } from "./helpers";
 import { useRequestEntries } from "./useRequestEntries";
@@ -33,39 +32,22 @@ function changeText({ field, oldValue, newValue }: RequestHistoryEntry) {
 export function History({
   request,
   api,
+  cardOpen,
 }: {
   request: ServiceRequest;
   api: Api;
+  cardOpen: boolean;
 }) {
   const history = useRequestEntries<RequestHistoryEntry>(
     api,
-    request.id,
+    request,
     "history",
+    cardOpen,
   );
-  const details = useRef<HTMLDetailsElement>(null);
-  const reload = useEffectEvent(() => {
-    if (details.current?.open) history.reload();
-  });
-  // These are the fields that write history entries. The escalation job sets urgent.
-  useEffect(() => {
-    reload();
-  }, [
-    request.title,
-    request.description,
-    request.status,
-    request.priority,
-    request.assigneeId,
-    request.assignee,
-    request.assigneeActive,
-    request.urgent,
-  ]);
   return (
     <details
       className="request-history"
-      ref={details}
-      onToggle={(event) => {
-        if (event.currentTarget.open && !history.loaded) void history.load();
-      }}
+      onToggle={(event) => history.setOpen(event.currentTarget.open)}
     >
       <summary>Change history</summary>
       <button
