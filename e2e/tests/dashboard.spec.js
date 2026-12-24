@@ -188,7 +188,9 @@ test('late queue responses cannot restore protected content after session loss',
   const row = await seed(request, 'dashboard-private-late');
   let staffReads = 0;
   page.on('request', request => {
-    if (new URL(request.url()).pathname === '/api/staff') staffReads++;
+    const url = new URL(request.url());
+    // The panel's own reads. The assignment list loads everyone, 100 at a time.
+    if (url.pathname === '/api/staff' && url.searchParams.get('limit') === '25') staffReads++;
   });
   const initialStaff = page.waitForResponse(response => new URL(response.url()).pathname === '/api/staff' && response.status() === 200);
   await loginUi(page);
@@ -315,7 +317,7 @@ test('request creation failures keep input and the created request appears once 
   await expect(requestCard(page, 'dashboard-status created')).toBeVisible();
 });
 
-test('assignment filters retain known staff beyond the first directory page', async ({ page, request }) => {
+test('requests can be assigned to and filtered by staff beyond the first page', async ({ page, request }) => {
   const row = await seed(request, 'dashboard-known-staff');
   const people = [];
   for (let i = 0; i < 28; i++) {
@@ -324,16 +326,21 @@ test('assignment filters retain known staff beyond the first directory page', as
   const first = await api(request, 'GET', '/api/staff?limit=25');
   const person = people.find(p => !first.items.some(item => item.id === p.id));
   expect(person).toBeTruthy();
-  await api(request, 'PATCH', `/api/requests/${row.id}/assignment`, { staffId: person.id });
+  // Smaller pages, so that everyone doesn't fit on one.
+  await page.route('**/api/staff?limit=100*', route =>
+    route.continue({ url: route.request().url().replace('limit=100', 'limit=10') }));
   await loginUi(page);
   await page.getByRole('searchbox', { name: 'Search requests' }).fill(row.title);
   const card = requestCard(page, row.title);
   await expand(card);
-  await card.getByRole('combobox', { name: `Assigned staff for ${row.title}` }).selectOption('');
+  await card.getByRole('combobox', { name: `Assigned staff for ${row.title}` }).selectOption(person.id);
   await card.getByRole('button', { name: 'Save assignment' }).click();
-  await expect(card).toContainText('Assigned staff: Unassigned');
-  await page.getByRole('combobox', { name: 'Filter by assigned staff' }).selectOption(person.id);
+  await expect(card).toContainText(`Assigned staff: ${person.name}`);
+  const filter = page.getByRole('combobox', { name: 'Filter by assigned staff' });
+  await filter.selectOption('unassigned');
   await expect(card).toHaveCount(0);
+  await filter.selectOption(person.id);
+  await expect(card).toBeVisible();
 });
 
 // The backend only marks a request urgent hours after it was created, so the tests add these rows to the

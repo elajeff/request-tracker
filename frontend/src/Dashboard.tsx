@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import type { Api, SupportStaff } from "./types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Api, Page, SupportStaff } from "./types";
 import {
   anyFilterSet,
   useRequestQueue,
@@ -54,6 +54,29 @@ export function Dashboard({
       setDirectory((previous) => uniqueById([...previous, ...people])),
     [],
   );
+  // The staff panel loads a page at a time, but assigning and filtering need everyone.
+  useEffect(() => {
+    if (!support) return;
+    const controller = new AbortController();
+    const loadEveryone = async () => {
+      let cursor: string | null = null;
+      do {
+        const params = new URLSearchParams({ limit: "100" });
+        if (cursor) params.set("cursor", cursor);
+        const page: Page<SupportStaff> = await api(`/api/staff?${params}`, {
+          signal: controller.signal,
+        });
+        // Someone saved while this was loading is newer than the page.
+        setDirectory((previous) => uniqueById([...page.items, ...previous]));
+        cursor = page.nextCursor;
+      } while (cursor);
+    };
+    loadEveryone().catch((error) => {
+      if (!controller.signal.aborted)
+        setNotice(`Could not load the staff to assign: ${errorMessage(error)}`);
+    });
+    return () => controller.abort();
+  }, [api, support]);
   const filtered = anyFilterSet(filters);
   return (
     <main className="page">
