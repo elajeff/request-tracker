@@ -74,6 +74,10 @@ export function useSession() {
         ...options,
         headers,
         credentials: "same-origin",
+      }).catch(() => {
+        throw new Error(
+          "No answer from the server. Check your connection and try again.",
+        );
       });
       if (startedIn !== epoch.current)
         throw new Error("Session changed; response ignored.");
@@ -87,12 +91,12 @@ export function useSession() {
       if (startedIn !== epoch.current)
         throw new Error("Session changed; response ignored.");
       if (!response.ok) {
-        let message = text || `${response.status} ${response.statusText}`;
+        let message = `The server had a problem (${response.status}). Try again in a moment.`;
         try {
           const body = JSON.parse(text);
           message = body.detail ?? body.title ?? message;
         } catch {
-          /* Non-JSON proxy errors remain readable. */
+          /* Error pages from Tomcat and proxies are HTML. */
         }
         throw new Error(message);
       }
