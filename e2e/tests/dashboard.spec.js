@@ -280,6 +280,22 @@ test('dashboard desktop and narrow layouts retain labels and keyboard focus', as
   await page.screenshot({ path: '/results/login-narrow.png', fullPage: true });
 });
 
+test('a proxy error page or a lost connection shows as a short message', async ({ page }) => {
+  await loginUi(page);
+  const form = page.getByRole('complementary', { name: 'Create request' });
+  await form.getByRole('textbox', { name: /^Title/ }).fill('dashboard-proxy-error');
+  await form.getByRole('textbox', { name: /^Description/ }).fill('Never saved');
+  const create = form.getByRole('button', { name: 'Create request', exact: true });
+  const notice = page.locator('#create-notice');
+  await page.route('**/api/requests', route => route.fulfill({
+    status: 502, contentType: 'text/html', body: '<html><body><h1>502 Bad Gateway</h1></body></html>' }));
+  await create.click();
+  await expect(notice).toHaveText('Could not create request: The server had a problem (502). Try again in a moment.');
+  await page.route('**/api/requests', route => route.abort());
+  await create.click();
+  await expect(notice).toHaveText('Could not create request: No answer from the server. Check your connection and try again.');
+});
+
 test('request creation failures keep input and the created request appears once retried', async ({ page }) => {
   await loginUi(page);
   await page.getByRole('searchbox', { name: 'Search requests' }).fill('dashboard-status');
