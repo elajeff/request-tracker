@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Api, RequestComment, ServiceRequest } from "./types";
 import { errorMessage } from "./helpers";
 import { useDraft } from "./useDraft";
@@ -7,20 +7,20 @@ import { useRequestEntries } from "./useRequestEntries";
 export function Comments({
   request,
   api,
+  cardOpen,
   onPosted,
 }: {
   request: ServiceRequest;
   api: Api;
+  cardOpen: boolean;
   onPosted: (comment: RequestComment) => void;
 }) {
   const comments = useRequestEntries<RequestComment>(
     api,
-    request.id,
+    request,
     "comments",
+    cardOpen,
   );
-  // Reopening a request can add a comment.
-  const reload = useEffectEvent(() => comments.reload());
-  useEffect(() => reload(), [request.status]);
   const [saving, setSaving] = useState(false);
   const [text, setText, discardText] = useDraft(`comment:${request.id}`, "");
   const posting = useRef(false);
@@ -28,9 +28,7 @@ export function Comments({
   return (
     <details
       className="request-comments"
-      onToggle={(event) => {
-        if (event.currentTarget.open && !comments.loaded) void comments.load();
-      }}
+      onToggle={(event) => comments.setOpen(event.currentTarget.open)}
     >
       <summary>Comments</summary>
       <form
