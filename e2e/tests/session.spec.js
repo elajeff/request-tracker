@@ -84,6 +84,16 @@ test('invalidated server session clears private content and permits a fresh logi
   await expect(page.getByText('API unavailable', { exact: true })).toHaveCount(0);
 });
 
+test('signing in or out in one tab changes the user in the others', async ({ page, context }) => {
+  await loginUi(page, 'REQUESTER');
+  const second = await context.newPage();
+  await second.goto('/');
+  await second.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await submitSignIn(second, 'e2e-support');
+  await expect(page.locator('.signed-in')).toContainText('e2e-support');
+});
+
 test('text typed before the session ended comes back only for the same user', async ({ page }) => {
   await loginUi(page, 'REQUESTER');
   const form = page.getByRole('complementary', { name: 'Create request' });
