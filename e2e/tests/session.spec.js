@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
-  api, createRequest, expand, loginApi, loginUi, logoutApi, requestCard, submitSignIn,
+  api, createRequest, expand, holdResponse, loginApi, loginUi, logoutApi, requestCard, submitSignIn,
 } from './auth.js';
 
 test('requester owns persisted details and history while support alone manages the request', async ({ page, request }) => {
@@ -147,6 +147,17 @@ test('the sign-in page drops the connection error once it reconnects', async ({ 
   await page.unroute('**/api/session');
   await page.getByRole('button', { name: 'Retry connection' }).click();
   await expect(page.getByText('Enter your username and password.', { exact: true })).toBeVisible();
+});
+
+test('signing in works on a page that was open longer than its session', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
+  await page.context().clearCookies();
+  const session = await holdResponse(page, '**/api/session', { times: 1 });
+  await submitSignIn(page, 'e2e-support');
+  await expect(page.getByText(/^Still connecting/)).toBeVisible();
+  session.release();
+  await expect(page.locator('.signed-in')).toContainText('e2e-support');
 });
 
 test('the public route does not expose actuator endpoints', async ({ request }) => {
