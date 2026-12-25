@@ -10,7 +10,7 @@ If PostgreSQL goes away, the backend must report it without crashing:
 - `/actuator/health/readiness` becomes 503, so traffic stops going to it.
 - When PostgreSQL returns, the same backend recovers on its own, with no restart.
 
-Readiness checks can take about 30 seconds to fail while the connection pool waits, so use a 40-second timeout.
+Readiness checks can take about 5 seconds to fail while the connection pool waits, so use a 10-second timeout.
 
 ## Docker Compose
 
