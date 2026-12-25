@@ -10,16 +10,14 @@ RUN npm run build
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
+COPY pom.xml ./
 # Download dependencies in their own layer so a source change does not fetch them again.
-RUN ./mvnw --batch-mode --no-transfer-progress dependency:go-offline
+RUN mvn --batch-mode --no-transfer-progress dependency:go-offline
 
 COPY src/ src/
 # Spring Boot serves static/ from the classpath, so the jar carries the frontend and no nginx is needed.
 COPY --from=frontend /app/dist/ src/main/resources/static/
-RUN ./mvnw --batch-mode --no-transfer-progress package -DskipTests
+RUN mvn --batch-mode --no-transfer-progress package -DskipTests
 # Class data sharing can't read classes from nested jars, so unpack the jar.
 RUN cp target/request-tracker.jar app.jar && java -Djarmode=tools -jar app.jar extract --destination extracted
 
