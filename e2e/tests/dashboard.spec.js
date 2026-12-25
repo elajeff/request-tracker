@@ -456,6 +456,7 @@ test('the queue picks up new requests by itself, but waits while a card is open'
 
   await expand(first);
   await seed(request, `${token} second`);
+  const person = await api(request, 'POST', '/api/staff', { name: `${token} staff` });
   let asked = 0;
   page.on('request', sent => { if (new URL(sent.url()).pathname === '/api/requests') asked++; });
   await page.clock.runFor(35_000);
@@ -463,6 +464,7 @@ test('the queue picks up new requests by itself, but waits while a card is open'
   await expand(first);
   await page.clock.runFor(5_000);
   await expect(requestCard(page, `${token} second`)).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Filter by assigned staff' }).locator(`option[value="${person.id}"]`)).toHaveCount(1);
 });
 
 test('Load more shows a request that turned urgent after the first page', async ({ page, request }) => {
