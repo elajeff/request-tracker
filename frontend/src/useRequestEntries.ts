@@ -24,7 +24,7 @@ export function useRequestEntries<T extends { id: number }>(
   // A refresh replaces the list, but keeps what was added while it was loading.
   const addedDuringLoad = useRef<T[]>([]);
 
-  async function load(append = false) {
+  async function load(append = false, keepOlder = false) {
     if (lock.current) return;
     lock.current = true;
     addedDuringLoad.current = [];
@@ -37,10 +37,14 @@ export function useRequestEntries<T extends { id: number }>(
         `/api/requests/${request.id}/${kind}?${params}`,
       );
       const added = addedDuringLoad.current;
+      // Older entries can stay if the page reaches one of them, as nothing is
+      // missing in between. The cursor for the next older ones then stays too.
+      const oldest = page.items.at(-1)?.id;
+      const joined = keepOlder && entries.some((entry) => entry.id === oldest);
       setEntries((previous) =>
-        newestFirst([...(append ? previous : added), ...page.items]),
+        newestFirst([...(append || joined ? previous : added), ...page.items]),
       );
-      setCursor(page.nextCursor);
+      if (!joined) setCursor(page.nextCursor);
       setLoaded(true);
     } catch (failure) {
       setError(`Could not load ${kind}: ${errorMessage(failure)}`);
@@ -49,14 +53,14 @@ export function useRequestEntries<T extends { id: number }>(
       setBusy(false);
       if (reloadAfterLoad.current) {
         reloadAfterLoad.current = false;
-        void load();
+        void load(false, true);
       }
     }
   }
 
   const reload = useEffectEvent(() => {
     if (lock.current) reloadAfterLoad.current = true;
-    else void load();
+    else void load(false, true);
   });
   const visible = cardOpen && open;
   useEffect(() => {
