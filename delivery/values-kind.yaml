@@ -3,11 +3,11 @@ backend:
   slowRequestMillis: 500
   image:
     repository: request-tracker
-    tag: main-52b6c4d-20261222
+    tag: main-a65ede5-20261225
 frontend:
   image:
     repository: request-tracker-frontend
-    tag: main-52b6c4d-20261222
+    tag: main-a65ede5-20261225
 delivery:
   enabled: true
   replicas: 4
