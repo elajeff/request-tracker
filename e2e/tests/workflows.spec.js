@@ -265,6 +265,46 @@ test('new comments and changes show up on reopening the list or the card and on 
   await expect(comments).toContainText('Posted before Refresh');
 });
 
+test('older comments stay on screen when a save loads the list again', async ({ page, request }) => {
+  const created = await api(request, 'POST', '/api/requests',
+    { title: 'e2e-older-comments thread', description: 'Long thread' });
+  const path = `/api/requests/${created.id}/comments`;
+  const post = async count => {
+    for (let i = 1; i <= count; i++) await api(request, 'POST', path, { body: `Comment ${i}` });
+  };
+  await post(30);
+  await search(page, 'e2e-older-comments');
+  const item = card(page, created.title);
+  await expand(item);
+  await item.getByText('Comments', { exact: true }).click();
+  const comments = item.getByRole('list', { name: `Comments on ${created.title}` }).getByRole('listitem');
+  await expect(comments).toHaveCount(25);
+
+  const loadOlder = item.getByRole('button', { name: 'Load older comments' });
+  const saveReloads = async (priority, saved = () => {}) => {
+    await item.getByRole('combobox', { name: `Priority for ${created.title}` }).selectOption(priority);
+    const reloaded = page.waitForResponse(r => new URL(r.url()).pathname === path && !r.url().includes('cursor='));
+    await mutate(page, 'PATCH', `/api/requests/${created.id}/priority`,
+      () => item.getByRole('button', { name: `Save priority for ${created.title}` }).click());
+    saved();
+    await (await reloaded).finished();
+    await expect(item.getByText('Loading comments…')).toBeHidden();
+  };
+  // Saved while the older ones load, so the reload waits for them.
+  const older = await holdResponse(page, `**${path}?*cursor=*`, { times: 1 });
+  await loadOlder.click();
+  await older.answered;
+  await saveReloads('HIGH', older.release);
+  await expect(comments).toHaveCount(30);
+  await expect(loadOlder).toBeHidden();
+
+  // One more than a page, so the newest page no longer reaches the ones on screen.
+  await post(26);
+  await saveReloads('LOW');
+  await expect(comments).toHaveCount(25);
+  await expect(loadOlder).toBeVisible();
+});
+
 test('a comment whose save returns late is listed below a newer comment loaded by a refresh', async ({ page, request }) => {
   const created = await api(request, 'POST', '/api/requests',
     { title: 'e2e-comment-late thread', description: 'Initial details' });
