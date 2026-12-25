@@ -43,7 +43,18 @@ export function Dashboard({
   // disappears while someone reads or types in it.
   const noCardOpen = () =>
     !list.current?.querySelector(".request-card > details[open]");
-  useAutoRefresh(() => noCardOpen() && queue.refreshInBackground(noCardOpen));
+  // Bumped to load the staff again.
+  const [staffLoads, setStaffLoads] = useState(0);
+  const reloadStaff = () => setStaffLoads((previous) => previous + 1);
+  const refresh = () => {
+    queue.refresh();
+    reloadStaff();
+  };
+  useAutoRefresh(() => {
+    if (!noCardOpen() || !queue.refreshInBackground(noCardOpen)) return false;
+    reloadStaff();
+    return true;
+  });
   // Directory records are fresher; assignees fill in people not loaded yet.
   const knownStaff = useMemo(
     () => uniqueById([...queue.assignees, ...directory]),
@@ -66,17 +77,21 @@ export function Dashboard({
         const page: Page<SupportStaff> = await api(`/api/staff?${params}`, {
           signal: controller.signal,
         });
-        // Someone saved while this was loading is newer than the page.
-        setDirectory((previous) => uniqueById([...page.items, ...previous]));
+        receiveStaff(page.items);
         cursor = page.nextCursor;
       } while (cursor);
     };
-    loadEveryone().catch((error) => {
-      if (!controller.signal.aborted)
-        setNotice(`Could not load the staff to assign: ${errorMessage(error)}`);
-    });
+    loadEveryone().then(
+      () => setNotice(""),
+      (error) => {
+        if (!controller.signal.aborted)
+          setNotice(
+            `Could not load the staff to assign: ${errorMessage(error)}`,
+          );
+      },
+    );
     return () => controller.abort();
-  }, [api, support]);
+  }, [api, support, receiveStaff, staffLoads]);
   const filtered = anyFilterSet(filters);
   return (
     <main className="page">
@@ -89,7 +104,7 @@ export function Dashboard({
               {support ? "Support" : "Requester"}
             </span>
           </p>
-          <button className="button button-secondary" onClick={queue.refresh}>
+          <button className="button button-secondary" onClick={refresh}>
             Refresh
           </button>
           <button
@@ -136,7 +151,7 @@ export function Dashboard({
             )}
           </div>
           {queue.error && (
-            <button className="button button-secondary" onClick={queue.refresh}>
+            <button className="button button-secondary" onClick={refresh}>
               Retry loading requests
             </button>
           )}
@@ -199,8 +214,10 @@ export function Dashboard({
                 api={api}
                 onPage={receiveStaff}
                 onSaved={(person) => {
-                  setDirectory((previous) => uniqueById([...previous, person]));
+                  receiveStaff([person]);
                   queue.staffChanged(person);
+                  // A load that started before this save has the old record.
+                  reloadStaff();
                 }}
               />
               <AccountManagement

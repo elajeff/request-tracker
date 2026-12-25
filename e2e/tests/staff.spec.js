@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { api, expand, loginApi, loginUi, mutate, requestCard } from './auth.js';
+import { api, expand, holdResponse, loginApi, loginUi, mutate, requestCard } from './auth.js';
 
 const staffRow = (page, person) => page.getByRole('form', { name: `Staff ${person.name}`, exact: true });
 async function open(page) {
@@ -64,6 +64,44 @@ test('staff lifecycle keeps assignments, history and reloads consistent', async 
   await card.getByText('Change history', { exact: true }).click();
   await expect(card.getByRole('list', { name: `Change history for ${prefix}` }).getByRole('listitem').first())
     .toContainText(`${renamed} (${person.id.slice(0, 8)}) → ${renamed} (${namesake.id.slice(0, 8)})`);
+});
+
+test('Refresh shows staff added, renamed or deactivated by someone else', async ({ page, request }) => {
+  const prefix = `staff-refresh-${randomUUID().slice(0, 8)}`;
+  await loginApi(request);
+  await api(request, 'POST', '/api/requests', { title: prefix, description: 'Staff changed elsewhere' });
+  const renamed = await api(request, 'POST', '/api/staff', { name: `${prefix} before` });
+  const deactivated = await api(request, 'POST', '/api/staff', { name: `${prefix} leaving` });
+  await loginUi(page);
+  await page.getByRole('searchbox', { name: 'Search requests' }).fill(prefix);
+  const card = requestCard(page, prefix);
+  await expand(card);
+  const offered = card.getByRole('combobox', { name: `Assigned staff for ${prefix}` }).locator('option', { hasText: prefix });
+  await expect(offered).toHaveText([renamed.name, deactivated.name]);
+
+  await api(request, 'PUT', `/api/staff/${renamed.id}`, { name: `${prefix} after` });
+  await api(request, 'PATCH', `/api/staff/${deactivated.id}/active`, { active: false });
+  await api(request, 'POST', '/api/staff', { name: `${prefix} new` });
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(offered).toHaveText([`${prefix} after`, `${prefix} new`]);
+});
+
+test('a staff load that started before a rename does not bring the old name back', async ({ page, request }) => {
+  const name = `staff-slow-${randomUUID().slice(0, 8)}`;
+  await loginApi(request);
+  const person = await api(request, 'POST', '/api/staff', { name });
+  const slowLoad = await holdResponse(page, '**/api/staff?limit=100', { times: 1 });
+  await loginUi(page);
+  await slowLoad.answered;
+  await open(page);
+  await page.getByRole('searchbox', { name: 'Search staff' }).fill(name);
+  const row = staffRow(page, person);
+  await row.getByRole('textbox').fill(`${name} renamed`);
+  await mutate(page, 'PUT', `/api/staff/${person.id}`, () => row.getByRole('button', { name: 'Save name' }).click());
+  slowLoad.release();
+  await slowLoad.delivered;
+  await expect(page.getByRole('combobox', { name: 'Filter by assigned staff' }).locator(`option[value="${person.id}"]`))
+    .toHaveText(`${name} renamed`);
 });
 
 test('staff empty, load retry, validation and failed save retain usable drafts', async ({ page, request }) => {
