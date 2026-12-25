@@ -1,14 +1,12 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
+COPY pom.xml ./
 # Download dependencies in their own layer so a source change does not fetch them again.
-RUN ./mvnw --batch-mode --no-transfer-progress dependency:go-offline
+RUN mvn --batch-mode --no-transfer-progress dependency:go-offline
 
 COPY src/ src/
-RUN ./mvnw --batch-mode --no-transfer-progress package -DskipTests
+RUN mvn --batch-mode --no-transfer-progress package -DskipTests
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
