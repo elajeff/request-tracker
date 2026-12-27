@@ -32,7 +32,7 @@ SUPPORT users manage accounts from **Manage accounts** on the dashboard, or thro
 | `PATCH /api/accounts/{username}/role` | `{"role": "REQUESTER"}` |
 | `PUT /api/accounts/{username}/password` | `{"password": "..."}` |
 
-- Disabling an account, changing its role or resetting its password ends that account's sessions. A session keeps the role it logged in with, so this is what makes a role change take effect.
+- Disabling an account, changing its role or resetting its password ends that account's sessions. Every API call also checks the account in the database, and a session whose account is disabled or has a different role gets a 401.
 - At least one enabled SUPPORT account must always exist. A change that would remove the last one is refused with 409, from the page, the API or the command line.
 - On the dashboard you cannot disable or demote your own account. You can reset your own password, which signs you out.
 - The email address is optional. Only support can set it, when creating an account or later in **Manage accounts**.
