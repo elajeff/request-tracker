@@ -171,6 +171,71 @@ class ControllerTests(unittest.TestCase):
                 c.require_rolled_out(self.body(), items)
             self.assertEqual("Progressing", error.exception.reason)
 
+    def test_pods_of_an_old_revision_do_not_count_as_ready(self):
+        items = [{"metadata": {"name": "demo-backend"}}]
+        ready = {"observedGeneration": 2, "updatedReplicas": 1, "availableReplicas": 1}
+        live = {"metadata": {"generation": 2}, "status": ready}
+        endpoint = Mock()
+        endpoint.get.return_value.to_dict.return_value = {"items": []}
+        with patch.object(c, "read", return_value=live), patch.object(c, "resource", return_value=endpoint):
+            c.require_rolled_out(self.body(), items)
+            for field, value in [("observedGeneration", 1), ("updatedReplicas", 0), ("availableReplicas", 0)]:
+                live["status"] = {**ready, field: value}
+                with self.subTest(field), self.assertRaises(c.Blocked):
+                    c.require_rolled_out(self.body(), items)
+
+    def test_preview_pods_reach_only_each_other_and_dns(self):
+        policy = next(x for x in c.supporting_objects(self.body()) if x["kind"] == "NetworkPolicy")["spec"]
+        own_pods = {"podSelector": {"matchLabels": {c.OWNER: "1"}}}
+        self.assertEqual(["Ingress", "Egress"], policy["policyTypes"])
+        self.assertEqual([{"from": [own_pods]}], policy["ingress"])
+        peers, dns = policy["egress"]
+        self.assertEqual({"to": [own_pods]}, peers)
+        self.assertEqual({"k8s-app": "kube-dns"}, dns["to"][0]["podSelector"]["matchLabels"])
+        self.assertEqual([53, 53], [x["port"] for x in dns["ports"]])
+
+    def test_other_namespaces_and_deleted_previews_are_not_reconciled(self):
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        for change in [{"namespace": "default"}, {"deletionTimestamp": now}]:
+            body = self.body()
+            body["metadata"].update(creationTimestamp=now, **change)
+            body["spec"] = {"ttlSeconds": 3600, "storageRetentionPolicy": "Retain"}
+            with self.subTest(change), patch.object(c, "read", return_value=None) as read, patch.object(c, "resource"), patch.object(c, "status"):
+                c.reconcile(body)
+                read.assert_not_called()
+
+    def test_incomplete_credentials_are_reported(self):
+        body = self.body()
+        secret = {"metadata": c.metadata(body, "credentials", retained=True), "data": {"username": "cHJldmlldw=="}}
+        with patch.object(c, "read", side_effect=[None, secret]):
+            with self.assertRaises(c.Blocked) as error:
+                c.ensure_credentials(body, retain=True)
+        self.assertEqual("InvalidCredentials", error.exception.reason)
+
+    def test_cleanup_stops_the_pods_before_deleting_storage(self):
+        body = self.body()
+        body["spec"] = {"storageRetentionPolicy": "Delete"}
+        prefix = c.names(body)
+        live = {"Deployment", "PersistentVolumeClaim", "Secret"}
+        endpoint = Mock()
+
+        def read(version, kind, namespace, name):
+            return {"metadata": {**c.metadata(body, name), "uid": "live"}} if kind in live else None
+
+        def deleted():
+            return [call.kwargs["name"].removeprefix(prefix) for call in endpoint.delete.call_args_list]
+
+        with patch.object(c, "read", side_effect=read), patch.object(c, "resource", return_value=endpoint):
+            with self.assertRaises(c.kopf.TemporaryError):
+                c.cleanup(body)
+            self.assertEqual(["-frontend", "-backend", "-db"], deleted())
+
+            live.remove("Deployment")
+            endpoint.reset_mock()
+            with self.assertRaises(c.kopf.TemporaryError):
+                c.cleanup(body)
+            self.assertEqual(["-data", "-credentials"], deleted())
+
 
 if __name__ == "__main__":
     unittest.main()
