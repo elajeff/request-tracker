@@ -10,7 +10,6 @@ frontend:
     tag: main-a65ede5-20261225
 delivery:
   enabled: true
-  replicas: 4
   traffic:
     enabled: true
     accountSecret: request-tracker-auth-traffic

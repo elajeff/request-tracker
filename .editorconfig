@@ -10,10 +10,6 @@ trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
 
-[*.{java,xml,py,sql,conf}]
-indent_style = space
-indent_size = 4
-
-[*.ps1]
+[*.{java,xml,py,sql,conf,ps1}]
 indent_style = space
 indent_size = 4

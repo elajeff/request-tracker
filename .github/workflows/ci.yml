@@ -147,7 +147,6 @@ jobs:
         with:
           name: browser-workflows
           path: test-results/browser/
-          if-no-files-found: warn
           retention-days: 7
 
   monitoring-verify:

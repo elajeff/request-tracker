@@ -8,9 +8,6 @@ spec:
   destinations:
     - namespace: request-tracker
       server: https://kubernetes.default.svc
-  clusterResourceBlacklist:
-    - group: '*'
-      kind: '*'
   namespaceResourceWhitelist:
     - {group: '', kind: ConfigMap}
     - {group: '', kind: Service}
