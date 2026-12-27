@@ -36,7 +36,20 @@ Expiry starts cleanup on the next timer tick. It is not a hard deadline if the A
 
 ## Running it
 
-Build `Dockerfile` with a new, unique tag and import it into the cluster with k3d. Do not reuse a tag. Update the image in `lab.yaml`, then:
+Create the k3s cluster and its kubeconfig as described in [Running on Kubernetes](../docs/kubernetes.md#k3s). Then, from the repository root, build the images and import them. `local-update` is the same backend under a second tag, which the end-to-end script switches a preview to.
+
+```sh
+docker build -t request-tracker:local .
+docker build -t request-tracker-frontend:local frontend
+docker build -t request-tracker-preview-controller:local preview-controller
+docker tag request-tracker:local request-tracker:local-update
+k3d image import request-tracker:local request-tracker:local-update request-tracker-frontend:local \
+    request-tracker-preview-controller:local -c request-tracker-k3s
+```
+
+If you rebuild the controller later, import it again and restart the `preview-controller` deployment, because the tag stays the same.
+
+Install the controller, create a preview and run the end-to-end script:
 
 ```sh
 KUBE="--kubeconfig target/k3s-practice/kubeconfig.yaml --context k3d-request-tracker-k3s"
