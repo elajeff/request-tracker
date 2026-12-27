@@ -38,19 +38,17 @@ export function RequestSummary({
             dateStyle: "medium",
           })}
         </span>
-        {request.status === "NEW" &&
-          !request.firstResponseAt &&
-          request.respondBy && (
-            <span>
-              {new Date(request.respondBy) < new Date()
-                ? "Response was due"
-                : "Respond by"}{" "}
-              {new Date(request.respondBy).toLocaleString(undefined, {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}
-            </span>
-          )}
+        {request.status === "NEW" && !request.firstResponseAt && (
+          <span>
+            {new Date(request.respondBy) < new Date()
+              ? "Response was due"
+              : "Respond by"}{" "}
+            {new Date(request.respondBy).toLocaleString(undefined, {
+              dateStyle: "medium",
+              timeStyle: "short",
+            })}
+          </span>
+        )}
         {support && request.requester && (
           <span>Requested by {request.requester}</span>
         )}

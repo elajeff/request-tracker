@@ -39,4 +39,4 @@ Requests, staff and history use cursors. Urgent requests come first, then the re
 
 ## Migrations
 
-V5 replaced the free-text assignee with the staff table. Every old assignee became its own inactive staff record, linked to its request, so nothing was merged by guesswork. A blank legacy name has to be renamed before it can be reactivated.
+V5 replaced the free-text assignee with the staff table. Every old assignee became its own inactive staff record, linked to its request, so nothing was merged by guesswork.

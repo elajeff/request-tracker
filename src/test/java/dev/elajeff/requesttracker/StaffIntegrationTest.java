@@ -32,9 +32,6 @@ class StaffIntegrationTest extends SupportApiTest {
         assertEquals(400, send("PATCH", "/api/staff/" + id + "/active", Map.of()).statusCode());
         assertEquals(404, send("PUT", "/api/staff/" + UUID.randomUUID(), Map.of("name", "Missing")).statusCode());
         assertEquals(404, send("PATCH", "/api/staff/" + UUID.randomUUID() + "/active", Map.of("active", false)).statusCode());
-        UUID blank = UUID.randomUUID();
-        jdbc.update("INSERT INTO support_staff (id,name,active) VALUES (?, ' ', false)", blank);
-        assertEquals(409, send("PATCH", "/api/staff/" + blank + "/active", Map.of("active", true)).statusCode());
         String token = UUID.randomUUID().toString();
         // New on every run, keeping the order: Adams has the highest ID and the two Smiths differ at the end.
         String middle = UUID.randomUUID().toString().substring(8, 35);

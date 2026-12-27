@@ -50,9 +50,6 @@ public class StaffService {
     @Transactional
     public SupportStaff setActive(UUID id, boolean active) {
         SupportStaff current = requireForUpdate(id);
-        if (active && current.name().isBlank()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Rename blank legacy staff before activation");
-        }
         if (current.active() != active) {
             recordOnAssignedRequests(current, active ? "REACTIVATED" : "DEACTIVATED");
         }

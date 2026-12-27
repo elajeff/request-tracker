@@ -33,9 +33,8 @@ export const label = (value: string) =>
 
 // Names are not unique, so people who share one also get the start of their ID.
 export const staffLabel = (person: SupportStaff, everyone: SupportStaff[]) => {
-  const name = person.name || "(no name)";
   const shared = everyone.some(
     (other) => other.id !== person.id && other.name === person.name,
   );
-  return `${name}${shared ? ` (${person.id.slice(0, 8)})` : ""}${person.active ? "" : " (inactive)"}`;
+  return `${person.name}${shared ? ` (${person.id.slice(0, 8)})` : ""}${person.active ? "" : " (inactive)"}`;
 };

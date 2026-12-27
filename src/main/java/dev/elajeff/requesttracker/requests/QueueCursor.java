@@ -11,8 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Position in the queue: urgent requests first, then by (created_at, id) descending. Encoded as base64
- * "createdAt,id", followed by ",urgent" for an urgent request. Without the suffix it's the format of backends
- * from before urgent requests came first, so those cursors work on either during a rollout.
+ * "createdAt,id", followed by ",urgent" for an urgent request.
  */
 record QueueCursor(boolean urgent, Instant createdAt, UUID id) {
     // Instants outside this range cannot be stored as a PostgreSQL timestamp.

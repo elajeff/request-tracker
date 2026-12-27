@@ -8,10 +8,9 @@ export interface ServiceRequest {
   status: RequestStatus;
   priority: RequestPriority;
   createdAt: string;
-  // Missing from backends without response times, which still answer during a rollout.
-  respondBy?: string;
-  firstResponseAt?: string | null;
-  urgent?: boolean;
+  respondBy: string;
+  firstResponseAt: string | null;
+  urgent: boolean;
   assignee: string | null;
   assigneeId: string | null;
   assigneeActive: boolean | null;
@@ -62,8 +61,7 @@ export interface Account {
   username: string;
   role: Role;
   enabled: boolean;
-  // Missing from backends without account emails, which still answer during a rollout.
-  email?: string | null;
+  email: string | null;
   /** Only the account list sends this. Demo mode doesn't let anyone change these accounts. */
   locked?: boolean;
 }
