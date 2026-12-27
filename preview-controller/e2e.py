@@ -68,7 +68,7 @@ def delete(name):
 
 def create(name, ttl=3600, retention="Delete"):
     obj = {"apiVersion": GROUP + "/v1", "kind": "PreviewEnvironment", "metadata": {"name": name, "namespace": "preview-lab"},
-           "spec": {"backendImage": "request-tracker:k3s-a185137-20261129205849", "frontendImage": "request-tracker-frontend:k3s-a185137-20261129205849", "ttlSeconds": ttl, "storageRetentionPolicy": retention}}
+           "spec": {"backendImage": "request-tracker:local", "frontendImage": "request-tracker-frontend:local", "ttlSeconds": ttl, "storageRetentionPolicy": retention}}
     run("create", "-f", "-", input=json.dumps(obj))
     return get("preview", name)
 
@@ -134,13 +134,13 @@ assert generations == {name: get("deployment", prefix + "-" + name)["metadata"][
 assert hashlib.sha256(json.dumps(get("secret", prefix + "-credentials")["data"], sort_keys=True).encode()).hexdigest() == secret_digest
 record("repeated reconciliation leaves workload generations and credentials unchanged")
 
-patch("demo", {"backendImage": "request-tracker:k3s-a185137-20261129205849-good"})
-wait(lambda: ready("demo") and get("deployment", prefix + "-backend")["spec"]["template"]["spec"]["containers"][0]["image"].endswith("-good"), "image update Ready")
+patch("demo", {"backendImage": "request-tracker:local-update"})
+wait(lambda: ready("demo") and get("deployment", prefix + "-backend")["spec"]["template"]["spec"]["containers"][0]["image"].endswith(":local-update"), "image update Ready")
 run("scale", "deployment/" + prefix + "-backend", "--replicas=2")
 wait(lambda: get("deployment", prefix + "-backend")["spec"]["replicas"] == 1 and ready("demo"), "replica drift reconciled")
 patch("demo", {"backendImage": "request-tracker:deliberately-missing-preview-image"})
 wait(lambda: next(iter(get("preview", "demo").get("status", {}).get("conditions", [])), {}).get("reason") in ["ErrImagePull", "ImagePullBackOff"], "bad image produces actionable condition")
-patch("demo", {"backendImage": "request-tracker:k3s-a185137-20261129205849-good"})
+patch("demo", {"backendImage": "request-tracker:local-update"})
 wait(lambda: ready("demo"), "bad image recovery Ready")
 run("rollout", "restart", "deployment/preview-controller")
 run("rollout", "status", "deployment/preview-controller", "--timeout=90s")
