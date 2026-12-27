@@ -375,10 +375,10 @@ test('a waiting request shows its respond-by time and urgency until support answ
   await loginApi(request, 'REQUESTER');
   const token = 'dashboard-respond-by';
   const rows = [];
-  for (const name of ['comment', 'priority', 'status', 'no response times']) {
+  for (const name of ['comment', 'priority', 'status']) {
     rows.push(await api(request, 'POST', '/api/requests', { title: `${token} ${name}`, description: 'Waiting' }));
   }
-  const [commented, raised, started, older] = rows.map(row => requestCard(page, row.title));
+  const [commented, raised, started] = rows.map(row => requestCard(page, row.title));
   const urgent = card => card.getByText('Urgent', { exact: true });
   const respondBy = card => card.getByText(/^Respond by /);
   const comment = async body => {
@@ -386,10 +386,8 @@ test('a waiting request shows its respond-by time and urgency until support answ
     await commented.getByRole('button', { name: 'Add comment' }).click();
     await expect(commented.getByRole('listitem').filter({ hasText: body })).toBeVisible();
   };
-  // The last one is how a backend from before response times sends a request, which happens during a rollout.
   await listFirst(page, [...rows.slice(0, 2).map(row => ({ ...row, urgent: true })),
-    { ...rows[2], urgent: true, respondBy: '2020-01-01T00:00:00Z' },
-    { ...rows[3], respondBy: undefined, firstResponseAt: undefined, urgent: undefined }]);
+    { ...rows[2], urgent: true, respondBy: '2020-01-01T00:00:00Z' }]);
 
   await loginUi(page, 'REQUESTER');
   await expect(page.getByRole('combobox', { name: 'Filter by urgency' })).toHaveCount(0);
@@ -398,8 +396,6 @@ test('a waiting request shows its respond-by time and urgency until support answ
   await comment('Any news?');
   await expect(urgent(commented)).toBeVisible();
   await expect(respondBy(commented)).toBeVisible();
-  await expect(older).toBeVisible();
-  await expect(respondBy(older)).toHaveCount(0);
   await expect(started.getByText(/^Response was due /)).toBeVisible();
   await page.getByRole('button', { name: 'Sign out' }).click();
 

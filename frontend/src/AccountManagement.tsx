@@ -62,8 +62,7 @@ export function AccountManagement({ api, username, onOwnSessionEnded }: Props) {
         username: newUsername,
         role: newRole,
         password: newPassword,
-        // Left out when empty: backends without account emails reject the field.
-        email: newEmail.trim() || undefined,
+        email: newEmail,
       },
       "Account created.",
     );
