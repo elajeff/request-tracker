@@ -68,16 +68,13 @@ spec:
             httpGet:
               path: /actuator/health/liveness
               port: http
-            periodSeconds: 10
             timeoutSeconds: 2
-            failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness
               port: http
             periodSeconds: 5
             timeoutSeconds: 2
-            failureThreshold: 3
           resources:
             {{- toYaml .Values.backend.resources | nindent 12 }}
           volumeMounts:
@@ -92,7 +89,6 @@ kind: Service
 metadata:
   name: request-tracker
 spec:
-  type: ClusterIP
   selector:
     app.kubernetes.io/name: request-tracker
     app.kubernetes.io/component: backend
