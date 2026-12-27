@@ -133,6 +133,7 @@ class PaginationIntegrationTest extends SupportApiTest {
         }
         assertEquals(400, support.send("GET", "/api/requests/" + id + "/history?cursor=garbage", null).statusCode());
         for (String decoded : List.of("not-a-date," + id, "2026-01-01T00:00:00Z,invalid",
+                "-9999-01-01T00:00:00Z," + id, "+1000000-01-01T00:00:00Z," + id,
                 "2026-01-01T00:00:00Z,1-1-1-1-1", "2026-01-01T00:00:00Z," + id + ",extra")) {
             String cursor = Base64.getUrlEncoder().withoutPadding().encodeToString(decoded.getBytes(StandardCharsets.UTF_8));
             assertEquals(400, support.send("GET", "/api/requests?cursor=" + cursor, null).statusCode());

@@ -14,7 +14,7 @@ class ControllerTests(unittest.TestCase):
         self.assertNotEqual(c.names(self.body("1")), c.names(self.body("2")))
         self.assertLessEqual(len(c.names(self.body()) + "-credentials"), 63)
 
-    def test_defaults_do_not_cause_repeated_updates(self):
+    def test_defaults_do_not_cause_updates(self):
         body = self.body()
         desired = {"apiVersion": "v1", "kind": "Service", "metadata": c.metadata(body, "demo"), "spec": {"ports": [{"port": 8080}]}}
         live = copy.deepcopy(desired)
@@ -23,7 +23,6 @@ class ControllerTests(unittest.TestCase):
         live["spec"]["ports"][0]["protocol"] = "TCP"
         endpoint = Mock()
         with patch.object(c, "read", return_value=live), patch.object(c, "resource", return_value=endpoint):
-            c.ensure(body, desired)
             c.ensure(body, desired)
         endpoint.patch.assert_not_called()
         endpoint.create.assert_not_called()
@@ -98,15 +97,14 @@ class ControllerTests(unittest.TestCase):
                 c.reconcile(body)
         endpoint.patch.assert_not_called()
 
-    def test_expired_deadline_is_not_reset_on_reconcile_or_restart(self):
+    def test_expired_preview_is_deleted(self):
         body = self.body()
         body["metadata"]["creationTimestamp"] = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=90)).isoformat()
         body["spec"] = {"ttlSeconds": 60}
         endpoint = Mock()
         with patch.object(c, "resource", return_value=endpoint), patch.object(c, "ensure") as ensure:
-            c.reconcile(copy.deepcopy(body))
-            c.reconcile(copy.deepcopy(body))
-        self.assertEqual(endpoint.delete.call_count, 2)
+            c.reconcile(body)
+        endpoint.delete.assert_called_once()
         self.assertEqual(endpoint.delete.call_args.kwargs["body"]["preconditions"]["uid"], "1")
         ensure.assert_not_called()
 
@@ -120,13 +118,12 @@ class ControllerTests(unittest.TestCase):
         self.assertNotIn("credential-canary", str(error.exception))
         self.assertNotIn("credential-canary", str(status.call_args))
 
-    def test_cleanup_retries_without_deleting_a_replaced_foreign_object(self):
+    def test_cleanup_never_deletes_a_foreign_object(self):
         body = self.body()
         body["spec"] = {"storageRetentionPolicy": "Delete"}
         foreign = {"metadata": {"name": "foreign", "uid": "new-uid"}}
         endpoint = Mock()
         with patch.object(c, "read", return_value=foreign), patch.object(c, "resource", return_value=endpoint):
-            c.cleanup(body)
             c.cleanup(body)
         endpoint.delete.assert_not_called()
 

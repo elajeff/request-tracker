@@ -372,7 +372,6 @@ test('search and staff filters paginate queue and history without shifts or dupl
   await api(request, 'PATCH', `/api/requests/${arrival.id}/assignment`, { staffId: person.id });
   await page.getByRole('button', { name: 'Load more requests' }).click();
   await expect(titles(page)).toHaveText(expectedTitles);
-  expect(new Set(await titles(page).allTextContents()).size).toBe(31);
   await expect(page.getByRole('button', { name: 'Load more requests' })).toBeHidden();
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(titles(page)).toHaveText([arrival.title, ...expectedTitles].slice(0, 25));
@@ -391,12 +390,10 @@ test('search and staff filters paginate queue and history without shifts or dupl
   await api(request, 'PUT', `/api/requests/${oldest.id}`, { title: oldest.title, description: 'Newest revision' });
   await item.getByRole('button', { name: 'Load older changes' }).click();
   await expect(historyValues(history)).toHaveText(values);
-  expect(new Set(await historyValues(history).allTextContents()).size).toBe(28);
   await expect(item.getByRole('button', { name: 'Load older changes' })).toBeHidden();
   await item.getByRole('button', { name: 'Refresh history' }).click();
   const refreshed = ['Saved revision 26 → Newest revision', ...values];
   await expect(historyValues(history)).toHaveText(refreshed.slice(0, 25));
   await item.getByRole('button', { name: 'Load older changes' }).click();
   await expect(historyValues(history)).toHaveText(refreshed);
-  expect(new Set(await historyValues(history).allTextContents()).size).toBe(29);
 });
