@@ -30,7 +30,7 @@ export function StaffManagement({ api, onPage, onSaved }: Props) {
   const [name, setName] = useState("");
 
   function valid(value: string) {
-    if (!value.trim() || value.trim().length > 120) {
+    if (!value.trim()) {
       setError("Enter a staff name between 1 and 120 characters.");
       return false;
     }

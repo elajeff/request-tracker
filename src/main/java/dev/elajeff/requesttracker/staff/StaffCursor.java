@@ -21,10 +21,6 @@ record StaffCursor(String name, UUID id) {
             if (split < 0) throw new IllegalArgumentException();
             String name = text.substring(0, split);
             UUID id = UUID.fromString(text.substring(split + 1));
-            // PostgreSQL text cannot hold a NUL character.
-            if (name.indexOf('\0') >= 0 || !id.toString().equals(text.substring(split + 1))) {
-                throw new IllegalArgumentException();
-            }
             return new StaffCursor(name, id);
         } catch (IllegalArgumentException error) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid staff cursor");

@@ -6,9 +6,7 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-optical-sizing: auto;
   font-size: 14px;
-  font-weight: 400;
   --ink: #202b40;
   --ink-soft: #44516a;
   --muted: #626e85;
@@ -64,10 +62,6 @@ select:disabled {
   opacity: 0.65;
 }
 
-.app-shell {
-  min-height: 100vh;
-}
-
 .topbar {
   min-height: 76px;
   display: flex;
@@ -91,10 +85,7 @@ select:disabled {
 }
 
 .brand-mark {
-  width: 36px;
-  height: 36px;
   border-radius: 11px;
-  object-fit: cover;
   box-shadow: 0 5px 12px #20284029;
 }
 
@@ -535,6 +526,7 @@ details[open] > .request-summary::before {
   border-top: 1px solid var(--line);
 }
 
+.control-group,
 .control-field,
 .form-field {
   display: flex;
@@ -615,7 +607,6 @@ details[open] > .request-summary::before {
   background: var(--blue-tint);
   border-radius: 10px;
   font-size: 23px;
-  font-weight: 400;
 }
 
 .create-panel h2 {
@@ -924,10 +915,6 @@ details[open] > .request-summary::before {
   align-self: end;
 }
 
-.assignment-select {
-  max-width: 100%;
-}
-
 #staff-create-form,
 #account-create-form {
   display: grid;
@@ -967,13 +954,6 @@ details[open] > .request-summary::before {
 :where(button, summary, a, .request-card):focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 3px;
-}
-
-.control-group {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 7px;
 }
 
 .control-save {
