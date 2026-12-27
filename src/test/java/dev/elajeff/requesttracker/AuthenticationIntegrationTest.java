@@ -285,7 +285,6 @@ class AuthenticationIntegrationTest extends RequestApiTest {
         }
     }
 
-
     private String cookie(ApiSession client) {
         return ((java.net.CookieManager) client.client.cookieHandler().orElseThrow()).getCookieStore().getCookies().toString();
     }

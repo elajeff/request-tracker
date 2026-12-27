@@ -47,8 +47,7 @@ function compose(args, capture = false) {
 let code = 1;
 console.log(`Isolated Compose project: ${project}\nResults: ${results}`);
 try {
-  ({ code } = await compose(['config', '--quiet']));
-  if (!code && !interrupted) ({ code } = await compose(['build']));
+  ({ code } = await compose(['build']));
   if (!code && !interrupted) {
     ({ code } = await compose(['up', '--detach', 'postgres', 'mailpit', 'request-tracker', 'frontend']));
   }

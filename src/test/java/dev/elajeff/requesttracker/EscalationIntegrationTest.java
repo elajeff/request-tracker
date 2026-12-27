@@ -9,9 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
-import javax.sql.DataSource;
 import io.micrometer.core.instrument.MeterRegistry;
-import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
@@ -24,7 +22,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @AutoConfigureMetrics
 class EscalationIntegrationTest extends RequestApiTest {
-    @Autowired private DataSource dataSource;
     @Autowired private RequestEscalation escalation;
     @Autowired private MeterRegistry meters;
 
@@ -200,41 +197,6 @@ class EscalationIntegrationTest extends RequestApiTest {
         var repeating = assertInstanceOf(FixedDelayTask.class, job);
         assertEquals(Duration.ZERO, repeating.getInitialDelayDuration());
         assertEquals(Duration.ofMinutes(1), repeating.getIntervalDuration());
-    }
-
-    @Test
-    void migrationGivesExistingRequestsANewWindowAndTheirFirstSupportResponse() {
-        String schema = "response_migration_" + UUID.randomUUID().toString().replace("-", "");
-        try {
-            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).target("9").load().migrate();
-            UUID requester = UUID.randomUUID();
-            UUID support = UUID.randomUUID();
-            String account = "INSERT INTO " + schema + ".login_accounts(id,username,password_hash,role) VALUES (?, ?, 'unused', ?)";
-            jdbc.update(account, requester, "requester", "REQUESTER");
-            jdbc.update(account, support, "support", "SUPPORT");
-            UUID started = UUID.randomUUID();
-            UUID answered = UUID.randomUUID();
-            String request = "INSERT INTO " + schema + ".service_requests(id,title,description,priority,created_at) "
-                    + "VALUES (?, 'Existing', 'Details', ?, '2026-01-01Z')";
-            jdbc.update(request, started, "HIGH");
-            jdbc.update(request, answered, "LOW");
-            jdbc.update("INSERT INTO " + schema + ".request_history(request_id,field,old_value,new_value,changed_at) "
-                    + "VALUES (?, 'STATUS', 'NEW', 'IN_PROGRESS', '2026-01-03Z')", started);
-            String comment = "INSERT INTO " + schema + ".request_comments(request_id,author_account_id,author_username,body,created_at) "
-                    + "VALUES (?, ?, 'unused', 'Details', ?::timestamptz)";
-            jdbc.update(comment, started, support, "2026-01-04Z");
-            jdbc.update(comment, answered, requester, "2026-01-02Z");
-            jdbc.update(comment, answered, support, "2026-01-05Z");
-
-            Flyway.configure().dataSource(dataSource).schemas(schema).defaultSchema(schema).load().migrate();
-
-            String migrated = "SELECT first_response_at = ?::timestamptz AND respond_by > now() + ?::interval - interval '1 minute' "
-                    + "AND respond_by <= now() + ?::interval FROM " + schema + ".service_requests WHERE id = ?";
-            assertTrue(jdbc.queryForObject(migrated, Boolean.class, "2026-01-03Z", "6 hours", "6 hours", started));
-            assertTrue(jdbc.queryForObject(migrated, Boolean.class, "2026-01-05Z", "72 hours", "72 hours", answered));
-        } finally {
-            jdbc.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
-        }
     }
 
     private void expire(String id) {

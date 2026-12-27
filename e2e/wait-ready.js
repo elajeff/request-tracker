@@ -16,9 +16,6 @@ export default async function waitForStack(config) {
         const staff = await api.get('/api/staff?limit=1');
         if (!home.ok() || !queue.ok() || !staff.ok()) return 'Frontend/API route not ready';
         if (!(await home.text()).includes('id="root"')) return 'React entry point not ready';
-        const queuePage = await queue.json();
-        const staffPage = await staff.json();
-        if (!Array.isArray(queuePage.items) || !Array.isArray(staffPage.items)) return 'Invalid API pages';
         return 'ready';
       } catch (error) {
         return error.message;

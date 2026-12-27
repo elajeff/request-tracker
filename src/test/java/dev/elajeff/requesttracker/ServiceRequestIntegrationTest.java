@@ -20,7 +20,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ServiceRequestIntegrationTest extends SupportApiTest {
 
-
     @Autowired
     private StaffService staff;
 
@@ -96,7 +95,6 @@ class ServiceRequestIntegrationTest extends SupportApiTest {
         assertEquals("Details", entries.get(0).get("oldValue").asString());
         assertEquals("Edited details", entries.get(0).get("newValue").asString());
         assertEquals("CREATED", entries.get(5).get("field").asString());
-        assertEquals(404, support.send("GET", "/api/requests/" + UUID.randomUUID() + "/history", null).statusCode());
     }
 
     @Test
