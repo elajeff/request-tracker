@@ -33,7 +33,7 @@ export function App() {
     }
   }
   return (
-    <div className="app-shell">
+    <div>
       <header className="topbar">
         <a className="brand" href="/" aria-label="Request Tracker home">
           <img

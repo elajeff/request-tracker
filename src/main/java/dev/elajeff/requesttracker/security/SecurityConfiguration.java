@@ -92,7 +92,7 @@ public class SecurityConfiguration {
         protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                 throws ServletException, IOException {
             var authentication = SecurityContextHolder.getContext().getAuthentication();
-            if (authentication != null && authentication.isAuthenticated()) {
+            if (authentication != null) {
                 // The session keeps the authorities from login, so a changed role has to end it too.
                 var account = accounts.find(authentication.getName()).filter(Account::enabled)
                         .filter(found -> authentication.getAuthorities().stream()
@@ -100,7 +100,6 @@ public class SecurityConfiguration {
                 if (account.isEmpty()) {
                     var session = request.getSession(false);
                     if (session != null) session.invalidate();
-                    SecurityContextHolder.clearContext();
                     jsonError(response, 401, "Sign in required");
                     return;
                 }

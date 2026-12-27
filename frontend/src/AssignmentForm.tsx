@@ -23,10 +23,7 @@ export function AssignmentForm({
       ? null
       : assignment;
   const choices = staff.filter(
-    (person) =>
-      person.active ||
-      person.id === request.assigneeId ||
-      person.id === pending,
+    (person) => person.active || person.id === request.assigneeId,
   );
   return (
     <form
@@ -55,7 +52,7 @@ export function AssignmentForm({
         <span>Assigned support staff</span>
         <select
           ref={select}
-          className="control-select assignment-select"
+          className="control-select"
           aria-label={`Assigned staff for ${request.title}`}
           value={pending ?? request.assigneeId ?? ""}
           disabled={busy}

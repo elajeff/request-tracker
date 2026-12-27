@@ -27,7 +27,6 @@ export function CreateRequest({
   return (
     <>
       <button
-        type="button"
         className={`button button-full new-request ${open ? "button-secondary" : "button-primary"}`}
         aria-expanded={open}
         aria-controls="create-form"

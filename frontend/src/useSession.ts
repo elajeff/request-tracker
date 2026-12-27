@@ -32,7 +32,6 @@ export function useSession() {
     const startedIn = epoch.current;
     try {
       const response = await fetch("/api/session", {
-        credentials: "same-origin",
         cache: "no-store",
       });
       if (sequence !== refreshSequence.current || startedIn !== epoch.current)
@@ -85,20 +84,12 @@ export function useSession() {
     async <T>(path: string, options: RequestInit = {}): Promise<T> => {
       const startedIn = epoch.current;
       const headers = new Headers(options.headers);
-      if (
-        options.method &&
-        !["GET", "HEAD"].includes(options.method) &&
-        current.current
-      ) {
+      if (options.method && current.current) {
         headers.set(current.current.csrfHeaderName, current.current.csrfToken);
       }
       if (options.body && !headers.has("Content-Type"))
         headers.set("Content-Type", "application/json");
-      const response = await fetch(path, {
-        ...options,
-        headers,
-        credentials: "same-origin",
-      }).catch(() => {
+      const response = await fetch(path, { ...options, headers }).catch(() => {
         throw new Error(
           "No answer from the server. Check your connection and try again.",
         );

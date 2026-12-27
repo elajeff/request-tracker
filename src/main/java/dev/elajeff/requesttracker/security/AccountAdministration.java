@@ -67,12 +67,10 @@ public class AccountAdministration {
         return Page.of(rows, limit, last -> last.account().username());
     }
 
-    @Transactional
     public Account create(String username, String role, String password) {
         return create(username, role, password, null);
     }
 
-    @Transactional
     public Account create(String username, String role, String password, String email) {
         validateUsername(username);
         if (username.equals(SYSTEM_USERNAME)) {
@@ -85,7 +83,6 @@ public class AccountAdministration {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Account already exists"));
     }
 
-    @Transactional
     public Account setEmail(String username, String email) {
         validateUsername(username);
         keepProtectedAccount(username);
