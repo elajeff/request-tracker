@@ -111,7 +111,6 @@ public class AccountAdministration {
         if (current.role() == newRole) return current;
         if (newRole == AccountRole.REQUESTER) keepOneSupport(username);
         Account account = found(accounts.setRole(username, newRole));
-        // A session keeps the role it logged in with, so it has to end.
         accounts.deleteSessions(username);
         return account;
     }

@@ -35,7 +35,7 @@ Open a request and then **Change history** to read it, newest first.
 
 ## Pagination
 
-Requests, staff and history use cursors. Urgent requests come first, then the rest, each newest first. Staff are ordered by name, then ID. Pass `nextCursor` from one page as `cursor` in the next call. When you change a filter or search text, start again without a cursor.
+Requests, comments, history, staff and accounts use cursors. Urgent requests come first, then the rest, each newest first. Comments and history are newest first too. Staff are ordered by name, then ID, and accounts by username. Pass `nextCursor` from one page as `cursor` in the next call. When you change a filter or search text, start again without a cursor.
 
 ## Migrations
 

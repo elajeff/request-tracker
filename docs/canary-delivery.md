@@ -82,4 +82,3 @@ So the bursts come from heavy Docker work slowing the shared Docker Desktop disk
 - The canary backend runs Flyway migrations against the shared database when it starts, before any analysis. A failed or aborted canary does not undo a migration. It also raises overdue requests from the moment it starts, and those changes stay too.
 - Sign-in requests are excluded from the analysis, and the traffic workers sign in only once, so a canary that breaks sign-in would not be caught.
 - Prometheus keeps two hours of data. If you want to keep results, save them elsewhere.
-- Pre-login backends must never be used as a canary or rollback target; see [authentication](authentication.md#upgrading-from-the-pre-login-version).

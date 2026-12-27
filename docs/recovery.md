@@ -129,8 +129,6 @@ union all select 'flyway_schema_history', count(*), (array_agg(version order by 
     from flyway_schema_history where success and version is not null;
 ```
 
-The query hashes the rows in each listed application table so a changed value shows up even when the row count stays the same.
-
 ### What was tested
 
 On 1 November 2026 this was simulated on kind. The real cluster was not deleted. Instead, the backup was restored into a second, throwaway kind cluster, which was deleted afterwards.

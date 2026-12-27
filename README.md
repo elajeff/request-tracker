@@ -21,7 +21,7 @@ Everyone shares the same data. If the last reset was over an hour ago when someo
 - Create, edit, search and filter requests, with status (New, In progress, Resolved) and priority. Each one is a short row in the queue that opens in place. The queue updates itself every 30 seconds, and waits while a request is open.
 - Two roles. Requesters see only their own requests. Support sees everything, manages the staff list and accounts, and assigns work.
 - Comments on each request, and a history of every change.
-- Cursor pagination for requests, staff and history.
+- Cursor pagination for requests, comments, history, staff and accounts.
 - Session login with CSRF protection.
 
 ## Respond-by times and email
@@ -88,7 +88,7 @@ Backend tests read `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SP
 | `e2e/` | Playwright browser tests |
 | `helm/` | Helm chart for Kubernetes |
 | `monitoring/` | Prometheus rules and Grafana dashboard |
-| `delivery/` | Argo CD / Argo Rollouts canary setup and its checks |
+| `delivery/` | Argo CD / Argo Rollouts canary setup; its checks are in the Helm chart |
 | `preview-controller/` | A small Kubernetes controller for short-lived preview environments |
 | `docs/` | Guides and design decisions |
 
